@@ -1,0 +1,62 @@
+import { toFoodDetailDto, toFoodSummaryDto } from "./food.dto";
+
+const CREATED_AT = new Date("2026-10-25T12:00:00.000Z");
+
+describe("food mappers", () => {
+  it("maps a minimal user-defined food with null optional fields", () => {
+    expect(
+      toFoodSummaryDto({
+        foodId: "f1",
+        sourceType: "USER_DEFINED",
+        foodName: "Leftover Chili",
+        createdAt: CREATED_AT,
+        usdaFood: null,
+        userFood: { createdBy: "u1" },
+        foodBrand: null,
+        servingSize: null,
+      }),
+    ).toEqual({
+      foodId: "f1",
+      sourceType: "USER_DEFINED",
+      fdcId: null,
+      foodName: "Leftover Chili",
+      brand: null,
+      servingSize: null,
+      servingSizeUnit: null,
+      lastSyncedAt: null,
+      createdBy: "u1",
+      createdAt: CREATED_AT.toISOString(),
+    });
+  });
+
+  it("maps a USDA food with brand, serving size, and nutrients", () => {
+    const dto = toFoodDetailDto({
+      foodId: "f2",
+      sourceType: "USDA_BRANDED",
+      foodName: "Oats",
+      createdAt: CREATED_AT,
+      usdaFood: { fdcId: 123, lastSyncedAt: CREATED_AT },
+      userFood: null,
+      foodBrand: { brand: { brandId: "b1", brandName: "Acme" } },
+      servingSize: { amount: "40", unit: { unitId: "g", unitName: "g" } },
+      nutrients: [
+        {
+          amount: "5",
+          nutrient: {
+            nutrientId: "n1",
+            nutrientName: "Protein",
+            unit: { unitId: "g", unitName: "g" },
+          },
+        },
+      ],
+    });
+    expect(dto).toMatchObject({
+      fdcId: 123,
+      servingSize: "40.000",
+      servingSizeUnit: { unitId: "g", unitName: "g" },
+      brand: { brandId: "b1", brandName: "Acme" },
+      lastSyncedAt: CREATED_AT.toISOString(),
+      nutrients: [{ nutrientId: "n1", amount: "5.0000" }],
+    });
+  });
+});

@@ -1,0 +1,140 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from "@nestjs/swagger";
+
+import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Paginated } from "../../common/dto/pagination.dto";
+import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe";
+import {
+  ApiEnvelopeResponse,
+  ApiErrorResponses,
+  ApiPaginatedResponse,
+} from "../../common/swagger/api-responses.decorator";
+import {
+  AddPantryFoodDto,
+  ConsumePantryFoodDto,
+  ConsumeResultDto,
+  ListPantryFoodsQueryDto,
+  PantryFoodDto,
+  UpdatePantryFoodDto,
+} from "./dto/pantry-food.dto";
+import { PantryFoodsService } from "./pantry-foods.service";
+
+@ApiTags("Pantry foods")
+@ApiBearerAuth()
+@ApiParam({ name: "pantryId", format: "uuid" })
+@ApiErrorResponses(
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.NOT_FOUND,
+)
+@Controller("pantries/:pantryId/foods")
+export class PantryFoodsController {
+  constructor(private readonly foods: PantryFoodsService) {}
+
+  @Get()
+  @ApiOperation({ summary: "List foods in a pantry (any member)" })
+  @ApiPaginatedResponse(PantryFoodDto)
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Query() query: ListPantryFoodsQueryDto,
+  ): Promise<Paginated<PantryFoodDto>> {
+    return this.foods.list(user.userId, pantryId, query);
+  }
+
+  @Post()
+  @ApiOperation({
+    summary:
+      "Add a food to a pantry by foodId, or by USDA fdcId (looked up locally, imported from USDA if missing). Any member.",
+  })
+  @ApiEnvelopeResponse(PantryFoodDto, { status: HttpStatus.CREATED })
+  @ApiErrorResponses(
+    HttpStatus.CONFLICT,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    HttpStatus.BAD_GATEWAY,
+    HttpStatus.SERVICE_UNAVAILABLE,
+  )
+  add(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Body() dto: AddPantryFoodDto,
+  ): Promise<PantryFoodDto> {
+    return this.foods.add(user.userId, pantryId, dto);
+  }
+
+  @Get(":foodId")
+  @ApiOperation({ summary: "Get one food in a pantry (any member)" })
+  @ApiParam({ name: "foodId", format: "uuid" })
+  @ApiEnvelopeResponse(PantryFoodDto)
+  get(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Param("foodId", ParseUuidPipe) foodId: string,
+  ): Promise<PantryFoodDto> {
+    return this.foods.get(user.userId, pantryId, foodId);
+  }
+
+  @Patch(":foodId")
+  @ApiOperation({
+    summary: "Set the quantity of a food in a pantry (any member)",
+  })
+  @ApiParam({ name: "foodId", format: "uuid" })
+  @ApiEnvelopeResponse(PantryFoodDto)
+  updateQuantity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Param("foodId", ParseUuidPipe) foodId: string,
+    @Body() dto: UpdatePantryFoodDto,
+  ): Promise<PantryFoodDto> {
+    return this.foods.updateQuantity(user.userId, pantryId, foodId, dto);
+  }
+
+  @Delete(":foodId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Remove a food from a pantry (any member)" })
+  @ApiParam({ name: "foodId", format: "uuid" })
+  @ApiNoContentResponse({ description: "Food removed from the pantry" })
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Param("foodId", ParseUuidPipe) foodId: string,
+  ): Promise<void> {
+    return this.foods.remove(user.userId, pantryId, foodId);
+  }
+
+  @Post(":foodId/consume")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Subtract an amount; the food is removed when it reaches 0 (any member)",
+  })
+  @ApiParam({ name: "foodId", format: "uuid" })
+  @ApiEnvelopeResponse(ConsumeResultDto)
+  @ApiErrorResponses(HttpStatus.CONFLICT)
+  consume(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Param("foodId", ParseUuidPipe) foodId: string,
+    @Body() dto: ConsumePantryFoodDto,
+  ): Promise<ConsumeResultDto> {
+    return this.foods.consume(user.userId, pantryId, foodId, dto);
+  }
+}

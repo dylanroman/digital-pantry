@@ -1,0 +1,36 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "outputs": ["dist/**"]
+    },
+    "dev": {
+      "env": [
+        "NODE_ENV",
+        "PORT",
+        "DATABASE_URL",
+        "JWT_SECRET",
+        "JWT_EXPIRES_IN_SECONDS",
+        "JWT_ISSUER",
+        "JWT_AUDIENCE",
+        "CORS_ORIGINS",
+        "LOG_LEVEL",
+        "SWAGGER_ENABLED",
+        "AUTH_RATE_LIMIT_TTL_SECONDS",
+        "AUTH_RATE_LIMIT_MAX",
+        "TRUST_PROXY",
+        "FDC_API_KEY",
+        "FDC_API_BASE_URL",
+        "FDC_TIMEOUT_MS"
+      ]
+    },
+    "test": {
+      "outputs": []
+    },
+    "test:e2e": {
+      "cache": false,
+      "env": ["NODE_ENV", "DATABASE_URL"]
+    }
+  }
+}

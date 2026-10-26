@@ -1,0 +1,123 @@
+erDiagram
+    %% Digital Pantry ERD (v4): source of truth for the database design.
+    %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
+    %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
+    %% ---
+    %% v2: Food supports USDA branded foods and user-defined foods.
+    %%   USDA_BRANDED: fdc_id required, created_by NULL, last_synced_at allowed
+    %%   USER_DEFINED: fdc_id NULL, created_by required, last_synced_at NULL
+    %%   brand_id is optional for both.
+    %% v3: serving size moved from Food into the ServingSize table.
+    %%   food_id is its PK and FK, so a food has at most one serving size.
+    %% v4: no nullable columns. Food is a supertype with exactly one subtype
+    %%   row (UsdaFood or UserFood, matched on (food_id, source_type));
+    %%   brand moved to FoodBrand. Optional data = a missing row, never NULL.
+    UserAuth {
+        uuid user_id PK, FK
+        string email UK
+        string password_hash
+    }
+
+    User {
+        uuid user_id PK
+        string first_name
+        string last_name
+        timestamp created_at
+    }
+
+    Pantry {
+        uuid pantry_id PK
+        string pantry_name
+        uuid owner_id FK
+    }
+
+    PantryMember {
+        uuid user_id PK, FK
+        uuid pantry_id PK, FK
+    }
+
+    PantryInvite {
+        uuid user_id PK, FK "invited user"
+        uuid pantry_id PK, FK
+        uuid invited_by FK "inviting user"
+        enum status "PENDING | ACCEPTED | DECLINED | REVOKED"
+    }
+
+    PantryFood {
+        uuid pantry_id PK, FK
+        uuid food_id PK, FK
+        decimal quantity "DECIMAL(12,3), >= 0"
+    }
+
+    Food {
+        uuid food_id PK
+        string food_name
+        enum source_type "USDA_BRANDED | USER_DEFINED; picks the subtype"
+        timestamp created_at
+    }
+
+    UsdaFood {
+        uuid food_id PK, FK "with source_type -> Food"
+        enum source_type FK "always USDA_BRANDED"
+        int fdc_id UK "> 0"
+        timestamp last_synced_at
+    }
+
+    UserFood {
+        uuid food_id PK, FK "with source_type -> Food"
+        enum source_type FK "always USER_DEFINED"
+        uuid created_by FK
+    }
+
+    FoodBrand {
+        uuid food_id PK, FK "one brand per food"
+        uuid brand_id FK
+    }
+
+    ServingSize {
+        uuid food_id PK, FK "one serving size per food"
+        decimal amount "DECIMAL(10,3), > 0"
+        uuid unit_id FK
+    }
+
+    Brand {
+        uuid brand_id PK
+        string brand_name
+    }
+
+    FoodNutrient {
+        uuid food_id PK, FK
+        uuid nutrient_id PK, FK
+        decimal amount "DECIMAL(14,4)"
+    }
+
+    Nutrient {
+        uuid nutrient_id PK
+        string nutrient_name
+        uuid unit_id FK
+    }
+
+    Unit {
+        uuid unit_id PK
+        string unit_name
+    }
+
+    User ||--|| UserAuth : "authenticates with"
+    User ||--o{ Pantry : "owns (owner_id)"
+    User ||--o{ PantryMember : "is member"
+    Pantry ||--o{ PantryMember : "has members"
+    User ||--o{ PantryInvite : "is invited (user_id)"
+    User ||--o{ PantryInvite : "invites (invited_by)"
+    Pantry ||--o{ PantryInvite : "has invites"
+    Pantry ||--o{ PantryFood : "stocks"
+    Food ||--o{ PantryFood : "stocked as"
+    Food ||--o| UsdaFood : "is a (USDA_BRANDED)"
+    Food ||--o| UserFood : "is a (USER_DEFINED)"
+    User ||--o{ UserFood : "creates (created_by)"
+    Food ||--o| FoodBrand : "has brand (optional)"
+    Brand ||--o{ FoodBrand : "brands"
+    Food ||--o| ServingSize : "has (optional)"
+    Unit ||--o{ ServingSize : "measures"
+    Food ||--o{ FoodNutrient : "has"
+    Nutrient ||--o{ FoodNutrient : "appears in"
+    Unit ||--o{ Nutrient : "measures"

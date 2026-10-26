@@ -1,0 +1,258 @@
+// Digital Pantry database schema.
+//
+// Source of truth: docs/erd.jpeg. Table and column names match the ERD exactly
+// (snake_case); Prisma model fields use camelCase and are mapped with @map.
+// See README.md -> "ERD assumptions" for decisions the ERD leaves open
+// (nullability, decimal precision, enum values, delete behaviour).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// PantryInvite.status values (not enumerated in the ERD).
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+
+  @@map("invite_status")
+}
+
+/// Food.source_type values.
+enum FoodSourceType {
+  USDA_BRANDED
+  USER_DEFINED
+
+  @@map("food_source_type")
+}
+
+/// UserAuth: credentials, 1:1 with User (shares the same user_id).
+model UserAuth {
+  userId       String @id @map("user_id") @db.Uuid
+  email        String @unique @map("email")
+  passwordHash String @map("password_hash")
+
+  user User @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("user_auth")
+}
+
+/// User: profile data.
+model User {
+  userId    String   @id @default(dbgenerated("gen_random_uuid()")) @map("user_id") @db.Uuid
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  auth            UserAuth?
+  ownedPantries   Pantry[]
+  memberships     PantryMember[]
+  receivedInvites PantryInvite[] @relation("PantryInviteInvitee")
+  sentInvites     PantryInvite[] @relation("PantryInviteInviter")
+  createdFoods    UserFood[]
+
+  @@map("user")
+}
+
+/// Pantry: owned by exactly one User; a User can own many pantries.
+model Pantry {
+  pantryId   String @id @default(dbgenerated("gen_random_uuid()")) @map("pantry_id") @db.Uuid
+  pantryName String @map("pantry_name")
+  ownerId    String @map("owner_id") @db.Uuid
+
+  owner   User           @relation(fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  members PantryMember[]
+  invites PantryInvite[]
+  foods   PantryFood[]
+
+  @@index([ownerId])
+  @@map("pantry")
+}
+
+/// PantryMember: many-to-many join between User and Pantry.
+model PantryMember {
+  userId   String @map("user_id") @db.Uuid
+  pantryId String @map("pantry_id") @db.Uuid
+
+  user   User   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  pantry Pantry @relation(fields: [pantryId], references: [pantryId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([userId, pantryId])
+  @@index([pantryId])
+  @@map("pantry_member")
+}
+
+/// PantryInvite: user_id = invited user, invited_by = user who sent the invite.
+model PantryInvite {
+  userId    String       @map("user_id") @db.Uuid
+  pantryId  String       @map("pantry_id") @db.Uuid
+  invitedBy String       @map("invited_by") @db.Uuid
+  status    InviteStatus @default(PENDING) @map("status")
+
+  invitee User   @relation("PantryInviteInvitee", fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  inviter User   @relation("PantryInviteInviter", fields: [invitedBy], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  pantry  Pantry @relation(fields: [pantryId], references: [pantryId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([userId, pantryId])
+  @@index([pantryId])
+  @@index([invitedBy])
+  @@map("pantry_invite")
+}
+
+/// PantryFood: many-to-many join between Pantry and Food with a quantity.
+model PantryFood {
+  pantryId String  @map("pantry_id") @db.Uuid
+  foodId   String  @map("food_id") @db.Uuid
+  quantity Decimal @map("quantity") @db.Decimal(12, 3)
+
+  pantry Pantry @relation(fields: [pantryId], references: [pantryId], onDelete: Cascade, onUpdate: Cascade)
+  // NoAction (checked at end of statement) still blocks deleting a food that is
+  // in a pantry, but lets a user deletion cascade through their own pantries
+  // and their own foods in one statement.
+  food   Food   @relation(fields: [foodId], references: [foodId], onDelete: NoAction, onUpdate: Cascade)
+
+  @@id([pantryId, foodId])
+  @@index([foodId])
+  @@map("pantry_food")
+}
+
+/// Food (supertype): every food, USDA or user-defined. No nullable columns:
+/// type-specific data lives in exactly one subtype table (UsdaFood or
+/// UserFood), and optional data (brand, serving size) in 1:0..1 tables.
+///
+/// Enforced in the migration (Prisma can't express these):
+/// - every food has a subtype row (deferred constraint trigger),
+/// - deleting a subtype row deletes the food (deferred constraint trigger).
+/// The (food_id, source_type) foreign keys make a food's subtype match its
+/// source_type, so a food can never be both kinds.
+model Food {
+  foodId     String         @id @default(dbgenerated("gen_random_uuid()")) @map("food_id") @db.Uuid
+  foodName   String         @map("food_name")
+  sourceType FoodSourceType @map("source_type")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  usdaFood    UsdaFood?
+  userFood    UserFood?
+  foodBrand   FoodBrand?
+  servingSize ServingSize?
+  pantries    PantryFood[]
+  nutrients   FoodNutrient[]
+
+  @@unique([foodId, sourceType])
+  @@index([foodName])
+  @@index([sourceType])
+  @@map("food")
+}
+
+/// UsdaFood (subtype): a USDA FoodData Central branded food.
+/// A row exists because the food was imported, so last_synced_at is required.
+model UsdaFood {
+  foodId       String         @id @map("food_id") @db.Uuid
+  sourceType   FoodSourceType @default(USDA_BRANDED) @map("source_type")
+  fdcId        Int            @unique @map("fdc_id")
+  lastSyncedAt DateTime       @map("last_synced_at") @db.Timestamptz(3)
+
+  food Food @relation(fields: [foodId, sourceType], references: [foodId, sourceType], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([foodId, sourceType])
+  @@map("usda_food")
+}
+
+/// UserFood (subtype): a food created by a user.
+model UserFood {
+  foodId     String         @id @map("food_id") @db.Uuid
+  sourceType FoodSourceType @default(USER_DEFINED) @map("source_type")
+  createdBy  String         @map("created_by") @db.Uuid
+
+  food    Food @relation(fields: [foodId, sourceType], references: [foodId, sourceType], onDelete: Cascade, onUpdate: Restrict)
+  creator User @relation(fields: [createdBy], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([foodId, sourceType])
+  @@index([createdBy])
+  @@map("user_food")
+}
+
+/// FoodBrand: the optional brand of a Food (at most one per food).
+model FoodBrand {
+  foodId  String @id @map("food_id") @db.Uuid
+  brandId String @map("brand_id") @db.Uuid
+
+  food  Food  @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+  brand Brand @relation(fields: [brandId], references: [brandId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([brandId])
+  @@map("food_brand")
+}
+
+/// ServingSize: the optional serving size of a Food (at most one per food,
+/// since food_id is both the primary key and the foreign key).
+/// amount > 0 is enforced by a CHECK constraint in the migration.
+model ServingSize {
+  foodId String  @id @map("food_id") @db.Uuid
+  amount Decimal @map("amount") @db.Decimal(10, 3)
+  unitId String  @map("unit_id") @db.Uuid
+
+  food Food @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+  unit Unit @relation(fields: [unitId], references: [unitId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([unitId])
+  @@map("serving_size")
+}
+
+/// Brand: a brand has many foods (through FoodBrand).
+model Brand {
+  brandId   String @id @default(dbgenerated("gen_random_uuid()")) @map("brand_id") @db.Uuid
+  brandName String @map("brand_name")
+
+  foodBrands FoodBrand[]
+
+  @@index([brandName])
+  @@map("brand")
+}
+
+/// FoodNutrient: many-to-many join between Food and Nutrient with an amount.
+model FoodNutrient {
+  foodId     String  @map("food_id") @db.Uuid
+  nutrientId String  @map("nutrient_id") @db.Uuid
+  amount     Decimal @map("amount") @db.Decimal(14, 4)
+
+  food     Food     @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+  nutrient Nutrient @relation(fields: [nutrientId], references: [nutrientId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([foodId, nutrientId])
+  @@index([nutrientId])
+  @@map("food_nutrient")
+}
+
+/// Nutrient: measured in one Unit.
+model Nutrient {
+  nutrientId   String @id @default(dbgenerated("gen_random_uuid()")) @map("nutrient_id") @db.Uuid
+  nutrientName String @map("nutrient_name")
+  unitId       String @map("unit_id") @db.Uuid
+
+  unit  Unit           @relation(fields: [unitId], references: [unitId], onDelete: Restrict, onUpdate: Cascade)
+  foods FoodNutrient[]
+
+  @@index([unitId])
+  @@index([nutrientName])
+  @@map("nutrient")
+}
+
+/// Unit: referenced by ServingSize.unit_id and Nutrient.unit_id.
+model Unit {
+  unitId   String @id @default(dbgenerated("gen_random_uuid()")) @map("unit_id") @db.Uuid
+  unitName String @map("unit_name")
+
+  servingSizes ServingSize[]
+  nutrients    Nutrient[]
+
+  @@index([unitName])
+  @@map("unit")
+}

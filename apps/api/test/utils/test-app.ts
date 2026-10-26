@@ -1,0 +1,159 @@
+import { randomUUID } from "node:crypto";
+
+import { INestApplication } from "@nestjs/common";
+import { NestExpressApplication } from "@nestjs/platform-express";
+import { Test, TestingModuleBuilder } from "@nestjs/testing";
+import request from "supertest";
+import type { App } from "supertest/types";
+
+import { seedCatalog } from "../../prisma/seed-catalog";
+import { AppModule } from "../../src/app.module";
+import { configureApp } from "../../src/app.setup";
+import { PrismaService } from "../../src/prisma/prisma.service";
+
+export interface TestContext {
+  app: INestApplication<App>;
+  prisma: PrismaService;
+  http: () => ReturnType<typeof request>;
+  close: () => Promise<void>;
+}
+
+/**
+ * Boots the real AppModule with the same HTTP setup as main.ts.
+ * `customize` can override providers (e.g. tighter rate limits).
+ */
+export async function createTestApp(
+  customize: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
+): Promise<TestContext> {
+  const moduleRef = await customize(
+    Test.createTestingModule({ imports: [AppModule] }),
+  ).compile();
+
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    logger: false,
+  });
+  configureApp(app);
+  await app.init();
+
+  const prisma = app.get(PrismaService);
+  return {
+    app,
+    prisma,
+    http: () => request(app.getHttpServer()),
+    close: () => app.close(),
+  };
+}
+
+const TABLES = [
+  "pantry_food",
+  "food_nutrient",
+  "pantry_invite",
+  "pantry_member",
+  "pantry",
+  "user_auth",
+  "user",
+  "food",
+  "nutrient",
+  "brand",
+  "unit",
+];
+
+/** Empties every table and reloads the sample catalog. */
+export async function resetDatabase(prisma: PrismaService): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} CASCADE`,
+  );
+  await seedCatalog(prisma);
+}
+
+export const STRONG_PASSWORD = "Correct-Horse-42";
+
+export interface RegisteredUser {
+  userId: string;
+  email: string;
+  password: string;
+  token: string;
+  auth: { Authorization: string };
+}
+
+export async function registerUser(
+  ctx: TestContext,
+  overrides: Partial<{
+    email: string;
+    firstName: string;
+    lastName: string;
+  }> = {},
+): Promise<RegisteredUser> {
+  const email = overrides.email ?? `user-${randomUUID()}@example.com`;
+  const res = await ctx
+    .http()
+    .post("/auth/register")
+    .send({
+      email,
+      password: STRONG_PASSWORD,
+      firstName: overrides.firstName ?? "Test",
+      lastName: overrides.lastName ?? "User",
+    })
+    .expect(201);
+
+  const body = res.body as {
+    data: { accessToken: string; user: { userId: string; email: string } };
+  };
+  return {
+    userId: body.data.user.userId,
+    email: body.data.user.email,
+    password: STRONG_PASSWORD,
+    token: body.data.accessToken,
+    auth: { Authorization: `Bearer ${body.data.accessToken}` },
+  };
+}
+
+export async function createPantry(
+  ctx: TestContext,
+  owner: RegisteredUser,
+  pantryName = "Test Pantry",
+): Promise<string> {
+  const res = await ctx
+    .http()
+    .post("/pantries")
+    .set(owner.auth)
+    .send({ pantryName })
+    .expect(201);
+  return (res.body as { data: { pantryId: string } }).data.pantryId;
+}
+
+/** Owner invites `invitee`, invitee accepts. */
+export async function addMember(
+  ctx: TestContext,
+  owner: RegisteredUser,
+  invitee: RegisteredUser,
+  pantryId: string,
+): Promise<void> {
+  await ctx
+    .http()
+    .post(`/pantries/${pantryId}/invites`)
+    .set(owner.auth)
+    .send({ email: invitee.email })
+    .expect(201);
+  await ctx
+    .http()
+    .patch(`/invites/${pantryId}/${invitee.userId}`)
+    .set(invitee.auth)
+    .send({ status: "ACCEPTED" })
+    .expect(200);
+}
+
+/** Inserts a user-defined food (supertype + user_food subtype) directly. */
+export function createUserFood(
+  prisma: PrismaService,
+  createdBy: string,
+  foodName = "Test Food",
+) {
+  return prisma.food.create({
+    data: {
+      sourceType: "USER_DEFINED",
+      foodName,
+      userFood: { create: { createdBy } },
+    },
+  });
+}

@@ -1,0 +1,92 @@
+import { Controller, Get, HttpStatus, Param, Query } from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from "@nestjs/swagger";
+
+import type { AuthenticatedUser } from "../common/decorators/current-user.decorator";
+import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { Paginated } from "../common/dto/pagination.dto";
+import { ParseUuidPipe } from "../common/pipes/parse-uuid.pipe";
+import {
+  ApiEnvelopeResponse,
+  ApiErrorResponses,
+  ApiPaginatedResponse,
+} from "../common/swagger/api-responses.decorator";
+import { CatalogService } from "./catalog.service";
+import {
+  ListBrandsQueryDto,
+  ListNutrientsQueryDto,
+  ListUnitsQueryDto,
+} from "./dto/catalog-query.dto";
+import {
+  BrandDetailDto,
+  BrandDto,
+  NutrientDto,
+  UnitDto,
+} from "./dto/catalog.dto";
+
+@ApiTags("Catalog")
+@ApiBearerAuth()
+@ApiErrorResponses(HttpStatus.UNAUTHORIZED, HttpStatus.BAD_REQUEST)
+@Controller()
+export class CatalogController {
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Get("brands")
+  @ApiOperation({ summary: "Search and list brands" })
+  @ApiPaginatedResponse(BrandDto)
+  listBrands(@Query() query: ListBrandsQueryDto): Promise<Paginated<BrandDto>> {
+    return this.catalog.listBrands(query);
+  }
+
+  @Get("brands/:brandId")
+  @ApiOperation({ summary: "Get a brand" })
+  @ApiParam({ name: "brandId", format: "uuid" })
+  @ApiEnvelopeResponse(BrandDetailDto)
+  @ApiErrorResponses(HttpStatus.NOT_FOUND)
+  getBrand(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("brandId", ParseUuidPipe) brandId: string,
+  ): Promise<BrandDetailDto> {
+    return this.catalog.getBrand(user.userId, brandId);
+  }
+
+  @Get("nutrients")
+  @ApiOperation({ summary: "Search and list nutrients" })
+  @ApiPaginatedResponse(NutrientDto)
+  listNutrients(
+    @Query() query: ListNutrientsQueryDto,
+  ): Promise<Paginated<NutrientDto>> {
+    return this.catalog.listNutrients(query);
+  }
+
+  @Get("nutrients/:nutrientId")
+  @ApiOperation({ summary: "Get a nutrient" })
+  @ApiParam({ name: "nutrientId", format: "uuid" })
+  @ApiEnvelopeResponse(NutrientDto)
+  @ApiErrorResponses(HttpStatus.NOT_FOUND)
+  getNutrient(
+    @Param("nutrientId", ParseUuidPipe) nutrientId: string,
+  ): Promise<NutrientDto> {
+    return this.catalog.getNutrient(nutrientId);
+  }
+
+  @Get("units")
+  @ApiOperation({ summary: "Search and list units" })
+  @ApiPaginatedResponse(UnitDto)
+  listUnits(@Query() query: ListUnitsQueryDto): Promise<Paginated<UnitDto>> {
+    return this.catalog.listUnits(query);
+  }
+
+  @Get("units/:unitId")
+  @ApiOperation({ summary: "Get a unit" })
+  @ApiParam({ name: "unitId", format: "uuid" })
+  @ApiEnvelopeResponse(UnitDto)
+  @ApiErrorResponses(HttpStatus.NOT_FOUND)
+  getUnit(@Param("unitId", ParseUuidPipe) unitId: string): Promise<UnitDto> {
+    return this.catalog.getUnit(unitId);
+  }
+}

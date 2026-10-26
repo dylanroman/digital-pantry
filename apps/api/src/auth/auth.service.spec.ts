@@ -1,0 +1,184 @@
+import {
+  ConflictException,
+  Logger,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
+
+import type { EnvironmentVariables } from "../config/env.validation";
+import { Prisma } from "../generated/prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+import { AuthService } from "./auth.service";
+
+const USER_ID = "8f14e45f-ceea-4e7a-9c1b-6c5d2a1b3c4d";
+const CREATED_AT = new Date("2026-10-25T12:00:00.000Z");
+
+function setup() {
+  const tx = {
+    user: { create: jest.fn() },
+    userAuth: { create: jest.fn() },
+  };
+  const prisma = {
+    userAuth: { findUnique: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn(
+      (fn: (client: typeof tx) => Promise<unknown>): Promise<unknown> => fn(tx),
+    ),
+  };
+  const passwords = {
+    hash: jest.fn().mockResolvedValue("$argon2id$hash"),
+    verify: jest.fn(),
+    needsRehash: jest.fn().mockReturnValue(false),
+    verifyAgainstDummy: jest.fn().mockResolvedValue(undefined),
+  };
+  const jwt = { signAsync: jest.fn().mockResolvedValue("signed.jwt.token") };
+  const config = { get: jest.fn().mockReturnValue(900) };
+
+  const service = new AuthService(
+    prisma as unknown as PrismaService,
+    passwords,
+    jwt as unknown as JwtService,
+    config as unknown as ConfigService<EnvironmentVariables, true>,
+  );
+  return { service, prisma, tx, passwords, jwt };
+}
+
+const registerDto = {
+  email: "Ada@Example.com ",
+  password: "Correct-Horse-42",
+  firstName: "Ada",
+  lastName: "Lovelace",
+};
+
+describe("AuthService", () => {
+  beforeAll(() => {
+    jest.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
+  });
+
+  describe("register", () => {
+    it("creates User and UserAuth with the same UUID inside one transaction", async () => {
+      const { service, prisma, tx, passwords, jwt } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(null);
+      tx.user.create.mockImplementation(({ data }) =>
+        Promise.resolve({ ...data, createdAt: CREATED_AT }),
+      );
+
+      const result = await service.register(registerDto);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      const userId = tx.user.create.mock.calls[0][0].data.userId;
+      expect(tx.userAuth.create).toHaveBeenCalledWith({
+        data: {
+          userId,
+          email: "ada@example.com",
+          passwordHash: "$argon2id$hash",
+        },
+      });
+      expect(passwords.hash).toHaveBeenCalledWith("Correct-Horse-42");
+      expect(jwt.signAsync).toHaveBeenCalledWith({ sub: userId });
+      expect(result).toEqual({
+        accessToken: "signed.jwt.token",
+        tokenType: "Bearer",
+        expiresIn: 900,
+        user: {
+          userId,
+          email: "ada@example.com",
+          firstName: "Ada",
+          lastName: "Lovelace",
+          createdAt: CREATED_AT.toISOString(),
+        },
+      });
+      expect(JSON.stringify(result)).not.toContain("argon2");
+    });
+
+    it("rejects an email that already exists", async () => {
+      const { service, prisma, passwords } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue({ userId: USER_ID });
+      await expect(service.register(registerDto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(passwords.hash).not.toHaveBeenCalled();
+    });
+
+    it("maps a unique-constraint race (P2002) to 409", async () => {
+      const { service, prisma } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(null);
+      prisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "test",
+        }),
+      );
+      await expect(service.register(registerDto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+  });
+
+  describe("login", () => {
+    const authRow = {
+      userId: USER_ID,
+      email: "ada@example.com",
+      passwordHash: "$argon2id$stored",
+      user: {
+        userId: USER_ID,
+        firstName: "Ada",
+        lastName: "Lovelace",
+        createdAt: CREATED_AT,
+      },
+    };
+
+    it("returns a token for valid credentials (email normalized)", async () => {
+      const { service, prisma, passwords } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(authRow);
+      passwords.verify.mockResolvedValue(true);
+
+      const result = await service.login({
+        email: " ADA@example.com",
+        password: "Correct-Horse-42",
+      });
+
+      expect(prisma.userAuth.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { email: "ada@example.com" } }),
+      );
+      expect(passwords.verify).toHaveBeenCalledWith(
+        "$argon2id$stored",
+        "Correct-Horse-42",
+      );
+      expect(result.user.userId).toBe(USER_ID);
+    });
+
+    it("rejects a wrong password with 401", async () => {
+      const { service, prisma, passwords } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(authRow);
+      passwords.verify.mockResolvedValue(false);
+      await expect(
+        service.login({ email: "ada@example.com", password: "nope" }),
+      ).rejects.toThrow(new UnauthorizedException("Invalid email or password"));
+    });
+
+    it("rejects an unknown email with the same 401 after a dummy hash check", async () => {
+      const { service, prisma, passwords } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(null);
+      await expect(
+        service.login({ email: "who@example.com", password: "x" }),
+      ).rejects.toThrow(new UnauthorizedException("Invalid email or password"));
+      expect(passwords.verifyAgainstDummy).toHaveBeenCalledWith("x");
+    });
+
+    it("upgrades outdated hashes after a successful login", async () => {
+      const { service, prisma, passwords } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(authRow);
+      passwords.verify.mockResolvedValue(true);
+      passwords.needsRehash.mockReturnValue(true);
+      await service.login({
+        email: "ada@example.com",
+        password: "Correct-Horse-42",
+      });
+      expect(prisma.userAuth.update).toHaveBeenCalledWith({
+        where: { userId: USER_ID },
+        data: { passwordHash: "$argon2id$hash" },
+      });
+    });
+  });
+});

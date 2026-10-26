@@ -1,0 +1,26 @@
+# Local PostgreSQL for the Digital Pantry API.
+# Host port 5433 is used so it does not collide with other local Postgres servers on 5432.
+name: digital-pantry
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: digital-pantry-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pantry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pantry}
+      POSTGRES_DB: ${POSTGRES_DB:-digital_pantry}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

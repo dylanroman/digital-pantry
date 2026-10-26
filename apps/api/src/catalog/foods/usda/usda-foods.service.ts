@@ -1,0 +1,192 @@
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+  BadGatewayException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+
+import { FoodSourceType, type Prisma } from "../../../generated/prisma/client";
+import { isPrismaError, PrismaErrorCode } from "../../../prisma/prisma-errors";
+import { PrismaService } from "../../../prisma/prisma.service";
+import {
+  FdcClient,
+  UsdaImportDisabledError,
+  UsdaUnavailableError,
+} from "./fdc.client";
+import { mapFdcFood, type UsdaFoodImport } from "./usda-food.mapper";
+
+type Tx = Prisma.TransactionClient;
+
+export interface ResolvedUsdaFood {
+  foodId: string;
+  /** true when the food was fetched from USDA during this call. */
+  imported: boolean;
+}
+
+/**
+ * Finds a USDA food by FoodData Central id: first in our database, then (if
+ * missing) by importing it from FDC.
+ */
+@Injectable()
+export class UsdaFoodsService {
+  private readonly logger = new Logger(UsdaFoodsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fdc: FdcClient,
+  ) {}
+
+  async findOrImport(fdcId: number): Promise<ResolvedUsdaFood> {
+    const local = await this.findLocal(fdcId);
+    if (local) return { foodId: local, imported: false };
+
+    const fdcFood = await this.fetchFromUsda(fdcId);
+    const plan = mapFdcFood(fdcFood);
+
+    try {
+      const foodId = await this.prisma.$transaction(
+        (tx) => this.writeFood(tx, plan),
+        { timeout: 15_000 },
+      );
+      this.logger.log({ fdcId, foodId }, "Imported USDA food");
+      return { foodId, imported: true };
+    } catch (error) {
+      // Another request imported the same fdcId first: use that row.
+      if (isPrismaError(error, PrismaErrorCode.UniqueConstraint)) {
+        const raced = await this.findLocal(fdcId);
+        if (raced) return { foodId: raced, imported: false };
+      }
+      throw error;
+    }
+  }
+
+  private async findLocal(fdcId: number): Promise<string | null> {
+    const row = await this.prisma.usdaFood.findUnique({
+      where: { fdcId },
+      select: { foodId: true },
+    });
+    return row?.foodId ?? null;
+  }
+
+  private async fetchFromUsda(fdcId: number) {
+    let fdcFood;
+    try {
+      fdcFood = await this.fdc.getFood(fdcId);
+    } catch (error) {
+      if (error instanceof UsdaImportDisabledError) {
+        throw new ServiceUnavailableException({
+          code: "USDA_IMPORT_DISABLED",
+          message:
+            "This food isn't in the database and importing from USDA is not configured",
+        });
+      }
+      if (error instanceof UsdaUnavailableError) {
+        throw new BadGatewayException({
+          code: "USDA_UNAVAILABLE",
+          message: error.message,
+        });
+      }
+      throw error;
+    }
+    if (!fdcFood) {
+      throw new NotFoundException("No USDA food with that fdcId");
+    }
+    if (fdcFood.dataType !== "Branded") {
+      throw new UnprocessableEntityException({
+        code: "UNSUPPORTED_USDA_FOOD",
+        message: `Only USDA branded foods can be imported (fdcId ${fdcId} is a ${fdcFood.dataType} food)`,
+      });
+    }
+    return fdcFood;
+  }
+
+  /** Writes the food and its rows; reuses brands, units and nutrients by name. */
+  private async writeFood(tx: Tx, plan: UsdaFoodImport): Promise<string> {
+    const brandId = plan.brandName
+      ? await this.findOrCreateBrand(tx, plan.brandName)
+      : null;
+    const servingUnitId = plan.serving
+      ? await this.findOrCreateUnit(tx, plan.serving.unitName)
+      : null;
+
+    const nutrientRows: { nutrientId: string; amount: string }[] = [];
+    for (const nutrient of plan.nutrients) {
+      const unitId = await this.findOrCreateUnit(tx, nutrient.unitName);
+      const nutrientId = await this.findOrCreateNutrient(
+        tx,
+        nutrient.nutrientName,
+        unitId,
+      );
+      nutrientRows.push({ nutrientId, amount: nutrient.amount });
+    }
+
+    const food = await tx.food.create({
+      data: {
+        sourceType: FoodSourceType.USDA_BRANDED,
+        foodName: plan.foodName,
+        usdaFood: { create: { fdcId: plan.fdcId, lastSyncedAt: new Date() } },
+        foodBrand: brandId ? { create: { brandId } } : undefined,
+        servingSize:
+          plan.serving && servingUnitId
+            ? { create: { amount: plan.serving.amount, unitId: servingUnitId } }
+            : undefined,
+        nutrients: nutrientRows.length
+          ? { createMany: { data: nutrientRows, skipDuplicates: true } }
+          : undefined,
+      },
+      select: { foodId: true },
+    });
+    return food.foodId;
+  }
+
+  private async findOrCreateBrand(tx: Tx, brandName: string): Promise<string> {
+    const existing = await tx.brand.findFirst({
+      where: { brandName: { equals: brandName, mode: "insensitive" } },
+      orderBy: { brandId: "asc" },
+      select: { brandId: true },
+    });
+    if (existing) return existing.brandId;
+    const created = await tx.brand.create({
+      data: { brandName },
+      select: { brandId: true },
+    });
+    return created.brandId;
+  }
+
+  private async findOrCreateUnit(tx: Tx, unitName: string): Promise<string> {
+    const existing = await tx.unit.findFirst({
+      where: { unitName: { equals: unitName, mode: "insensitive" } },
+      orderBy: { unitId: "asc" },
+      select: { unitId: true },
+    });
+    if (existing) return existing.unitId;
+    const created = await tx.unit.create({
+      data: { unitName },
+      select: { unitId: true },
+    });
+    return created.unitId;
+  }
+
+  private async findOrCreateNutrient(
+    tx: Tx,
+    nutrientName: string,
+    unitId: string,
+  ): Promise<string> {
+    const existing = await tx.nutrient.findFirst({
+      where: {
+        nutrientName: { equals: nutrientName, mode: "insensitive" },
+        unitId,
+      },
+      orderBy: { nutrientId: "asc" },
+      select: { nutrientId: true },
+    });
+    if (existing) return existing.nutrientId;
+    const created = await tx.nutrient.create({
+      data: { nutrientName, unitId },
+      select: { nutrientId: true },
+    });
+    return created.nutrientId;
+  }
+}
