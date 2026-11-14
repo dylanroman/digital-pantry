@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+
+import { PantryDashboard } from "@/components/pantry/pantry-dashboard";
+import { getCurrentUser, serverGet, serverGetAll } from "@/lib/api/server";
+import type {
+  Brand,
+  Nutrient,
+  Pantry,
+  PantryFood,
+  PantryInvite,
+  PantryMember,
+  Unit,
+} from "@/lib/api/types";
+
+type Props = { params: Promise<{ pantryId: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { pantryId } = await params;
+  const { data: pantry } = await serverGet<Pantry>(
+    `/pantries/${encodeURIComponent(pantryId)}`,
+  );
+  return { title: pantry.pantryName };
+}
+
+export default async function PantryPage({ params }: Props) {
+  const { pantryId } = await params;
+  const base = `/pantries/${encodeURIComponent(pantryId)}`;
+
+  // 404s (missing pantry, or no access) render the not-found page.
+  const { data: pantry } = await serverGet<Pantry>(base);
+  const isOwner = pantry.role === "OWNER";
+
+  const [user, foods, members, invites, units, brands, nutrients] =
+    await Promise.all([
+      getCurrentUser(),
+      serverGetAll<PantryFood>(`${base}/foods`, { sortBy: "foodName" }),
+      serverGetAll<PantryMember>(`${base}/members`),
+      isOwner
+        ? serverGetAll<PantryInvite>(`${base}/invites`, { status: "PENDING" })
+        : Promise.resolve([]),
+      serverGetAll<Unit>("/units"),
+      serverGetAll<Brand>("/brands"),
+      serverGetAll<Nutrient>("/nutrients"),
+    ]);
+
+  return (
+    <PantryDashboard
+      pantry={pantry}
+      foods={foods}
+      members={members}
+      invites={invites}
+      currentUserId={user.userId}
+      lookups={{ units, brands, nutrients }}
+    />
+  );
+}

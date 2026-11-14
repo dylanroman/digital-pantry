@@ -1,0 +1,175 @@
+"use client";
+
+import { Alert } from "@repo/ui/alert";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/dialog";
+import { Skeleton } from "@repo/ui/skeleton";
+import { CircleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { getFoodDetail } from "@/lib/actions/pantries";
+import type { FoodDetail } from "@/lib/api/types";
+import { formatQuantity } from "@/lib/decimal";
+
+import { describeServing, SourceBadge } from "./food-meta";
+
+type State =
+  | { status: "loading" }
+  | { status: "loaded"; food: FoodDetail }
+  | { status: "error"; message: string };
+
+/** Nutrition facts and source details for one food. */
+export function FoodDetailsDialog({
+  foodId,
+  foodName,
+  onClose,
+}: {
+  foodId: string | null;
+  foodName?: string;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      open={foodId !== null}
+      onOpenChange={(open) => (open ? null : onClose())}
+    >
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{foodName ?? "Food details"}</DialogTitle>
+          <DialogDescription>
+            Nutrition per serving and where this food comes from.
+          </DialogDescription>
+        </DialogHeader>
+        {foodId ? <FoodDetailsBody key={foodId} foodId={foodId} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FoodDetailsBody({ foodId }: { foodId: string }) {
+  const [state, setState] = useState<State>({ status: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    getFoodDetail(foodId)
+      .then((result) => {
+        if (cancelled) return;
+        setState(
+          result.ok
+            ? { status: "loaded", food: result.data }
+            : { status: "error", message: result.error },
+        );
+      })
+      .catch(() => {
+        if (!cancelled)
+          setState({ status: "error", message: "Couldn't load this food." });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [foodId]);
+
+  if (state.status === "loading") {
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <Alert variant="error">
+        <CircleAlert aria-hidden="true" />
+        <p>{state.message}</p>
+      </Alert>
+    );
+  }
+
+  const { food } = state;
+  const serving = describeServing(food);
+  return (
+    <div className="space-y-5">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <div>
+          <dt className="text-muted-foreground">Source</dt>
+          <dd className="mt-1">
+            <SourceBadge food={food} />
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Brand</dt>
+          <dd className="mt-1 font-medium">{food.brand?.brandName ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Serving size</dt>
+          <dd className="mt-1 font-medium">{serving ?? "—"}</dd>
+        </div>
+        {food.fdcId ? (
+          <div>
+            <dt className="text-muted-foreground">FoodData Central ID</dt>
+            <dd className="mt-1 font-medium tabular-nums">
+              <a
+                className="text-primary underline-offset-4 hover:underline"
+                href={`https://fdc.nal.usda.gov/food-details/${food.fdcId}/nutrients`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {food.fdcId}
+              </a>
+            </dd>
+          </div>
+        ) : null}
+        {food.lastSyncedAt ? (
+          <div>
+            <dt className="text-muted-foreground">Imported from USDA</dt>
+            <dd className="mt-1 font-medium">
+              {new Date(food.lastSyncedAt).toLocaleDateString(undefined, {
+                dateStyle: "medium",
+              })}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {food.nutrients.length === 0 ? (
+        <p className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
+          No nutrition information recorded for this food.
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-md border border-border">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Nutrition per serving</caption>
+            <thead className="bg-muted text-left text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-3 py-2 font-medium">
+                  Nutrient
+                </th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">
+                  Per serving
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {food.nutrients.map((n) => (
+                <tr key={n.nutrientId} className="border-t border-border">
+                  <th scope="row" className="px-3 py-2 text-left font-normal">
+                    {n.nutrientName}
+                  </th>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {formatQuantity(n.amount)} {n.unit.unitName}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

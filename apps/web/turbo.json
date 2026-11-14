@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["API_URL"]
+    },
+    "dev": {
+      "env": ["API_URL"]
+    },
+    "test": {
+      "outputs": []
+    },
+    "test:e2e": {
+      "dependsOn": ["build", "api#build"],
+      "cache": false
+    }
+  }
+}

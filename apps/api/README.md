@@ -2095,7 +2095,7 @@ How the e2e suite works:
 | `test/rate-limit.e2e-spec.ts`                     | 429 after too many login attempts, `Retry-After`                                                                                                                                                                                                                            |
 | `test/health.e2e-spec.ts`                         | Health, 404 format, request IDs, malformed JSON, CORS, security headers, OpenAPI document                                                                                                                                                                                   |
 
-Current results: **107 unit tests (13 suites) and 135 e2e tests (10 suites), all passing.** The e2e suite replaces the FDC client with an in-memory fake, so tests never call USDA.
+Current results: **108 unit tests (13 suites) and 135 e2e tests (10 suites), all passing.** The e2e suite replaces the FDC client with an in-memory fake, so tests never call USDA.
 
 ---
 

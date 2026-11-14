@@ -1,0 +1,39 @@
+"use client";
+
+import { cn } from "@repo/ui/lib/utils";
+import { Apple, Boxes, UserRound } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const LINKS = [
+  { href: "/pantries", label: "Pantries", icon: Boxes },
+  { href: "/foods", label: "Foods", icon: Apple },
+  { href: "/account", label: "Account", icon: UserRound },
+] as const;
+
+export function NavLinks() {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Main" className="flex items-center gap-1">
+      {LINKS.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              active
+                ? "bg-primary-soft text-primary-soft-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

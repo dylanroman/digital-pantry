@@ -1,0 +1,358 @@
+"use client";
+
+import { Badge } from "@repo/ui/badge";
+import { Input } from "@repo/ui/input";
+import { NativeSelect } from "@repo/ui/native-select";
+import { ArrowLeft, Crown, Search, ShoppingBasket } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { useAction } from "@/hooks/use-action";
+import {
+  consumePantryFood,
+  removePantryFood,
+  setPantryFoodQuantity,
+} from "@/lib/actions/pantries";
+import type {
+  Pantry,
+  PantryFood,
+  PantryInvite,
+  PantryMember,
+} from "@/lib/api/types";
+import {
+  addQuantity,
+  compareQuantity,
+  formatQuantity,
+  isLowStock,
+} from "@/lib/decimal";
+
+import { FoodDetailsDialog } from "../foods/food-details-dialog";
+import type { FoodLookups } from "../foods/food-fields";
+import { AddFoodDialog } from "./add-food-dialog";
+import { MembersPanel } from "./members-panel";
+import { PantryFoodCard } from "./pantry-food-card";
+import { PantrySettings } from "./pantry-settings";
+import { QuantityDialog } from "./quantity-dialog";
+import { SummaryCards, type FoodFilter } from "./summary-cards";
+
+type SortKey = "name-asc" | "name-desc" | "quantity-desc" | "quantity-asc";
+
+type PantryDashboardProps = {
+  pantry: Pantry;
+  foods: PantryFood[];
+  members: PantryMember[];
+  invites: PantryInvite[];
+  currentUserId: string;
+  lookups: FoodLookups;
+};
+
+type Confirm = { kind: "use-last" | "remove"; item: PantryFood };
+
+export function PantryDashboard({
+  pantry,
+  foods,
+  members,
+  invites,
+  currentUserId,
+  lookups,
+}: PantryDashboardProps) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<FoodFilter>("all");
+  const [sort, setSort] = useState<SortKey>("name-asc");
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [editing, setEditing] = useState<PantryFood | null>(null);
+  const [details, setDetails] = useState<PantryFood | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const { pending, run } = useAction();
+
+  const lowStockCount = useMemo(
+    () => foods.filter((f) => isLowStock(f.quantity)).length,
+    [foods],
+  );
+  const existingFoodIds = useMemo(
+    () => new Set(foods.map((f) => f.foodId)),
+    [foods],
+  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = foods.filter((item) => {
+      if (filter === "low-stock" && !isLowStock(item.quantity)) return false;
+      if (filter === "usda" && item.food.sourceType !== "USDA_BRANDED")
+        return false;
+      if (filter === "custom" && item.food.sourceType !== "USER_DEFINED")
+        return false;
+      if (!q) return true;
+      return (
+        item.food.foodName.toLowerCase().includes(q) ||
+        (item.food.brand?.brandName.toLowerCase().includes(q) ?? false)
+      );
+    });
+    const byName = (a: PantryFood, b: PantryFood) =>
+      a.food.foodName.localeCompare(b.food.foodName, undefined, {
+        sensitivity: "base",
+      });
+    return filtered.sort((a, b) => {
+      switch (sort) {
+        case "name-desc":
+          return byName(b, a);
+        case "quantity-desc":
+          return compareQuantity(b.quantity, a.quantity) || byName(a, b);
+        case "quantity-asc":
+          return compareQuantity(a.quantity, b.quantity) || byName(a, b);
+        default:
+          return byName(a, b);
+      }
+    });
+  }, [foods, query, filter, sort]);
+
+  function withBusy(item: PantryFood, fn: () => void) {
+    setBusyId(item.foodId);
+    fn();
+  }
+
+  function increase(item: PantryFood) {
+    withBusy(item, () =>
+      run(() =>
+        setPantryFoodQuantity(
+          pantry.pantryId,
+          item.foodId,
+          addQuantity(item.quantity, "1"),
+        ),
+      ),
+    );
+  }
+
+  function decrease(item: PantryFood) {
+    if (compareQuantity(item.quantity, "0") === 0) {
+      setConfirm({ kind: "remove", item });
+    } else if (compareQuantity(item.quantity, "1") <= 0) {
+      setConfirm({ kind: "use-last", item });
+    } else {
+      withBusy(item, () =>
+        run(() => consumePantryFood(pantry.pantryId, item.foodId, "1")),
+      );
+    }
+  }
+
+  function onConfirm() {
+    if (!confirm) return;
+    const { item } = confirm;
+    if (confirm.kind === "use-last") {
+      withBusy(item, () =>
+        run(
+          () => consumePantryFood(pantry.pantryId, item.foodId, item.quantity),
+          {
+            success: `Used up ${item.food.foodName}. It's been removed from the pantry.`,
+          },
+        ),
+      );
+    } else {
+      withBusy(item, () =>
+        run(() => removePantryFood(pantry.pantryId, item.foodId), {
+          success: `Removed ${item.food.foodName}`,
+        }),
+      );
+    }
+    setConfirm(null);
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={
+          <Link
+            href="/pantries"
+            className="inline-flex items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            All pantries
+          </Link>
+        }
+        title={pantry.pantryName}
+        description={
+          pantry.role === "OWNER" ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Crown className="size-4" aria-hidden="true" /> You own this
+              pantry
+            </span>
+          ) : (
+            "You're a member of this pantry"
+          )
+        }
+        actions={
+          <>
+            {pantry.role === "OWNER" ? (
+              <PantrySettings pantry={pantry} />
+            ) : null}
+            <AddFoodDialog
+              pantryId={pantry.pantryId}
+              existingFoodIds={existingFoodIds}
+              lookups={lookups}
+            />
+          </>
+        }
+      />
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-6">
+          <SummaryCards
+            total={foods.length}
+            lowStock={lowStockCount}
+            members={members.length}
+            activeFilter={filter}
+            onSelectFilter={setFilter}
+            onShowMembers={() =>
+              document
+                .getElementById("members")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+          />
+
+          {foods.length === 0 ? (
+            <EmptyState
+              icon={<ShoppingBasket aria-hidden="true" />}
+              title="This pantry is empty"
+              description="Add foods from the catalog, the USDA database, or create your own."
+              action={
+                <AddFoodDialog
+                  pantryId={pantry.pantryId}
+                  existingFoodIds={existingFoodIds}
+                  lookups={lookups}
+                />
+              }
+            />
+          ) : (
+            <>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    aria-label="Search this pantry"
+                    placeholder="Search by name or brand"
+                    className="pl-9"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:flex">
+                  <NativeSelect
+                    aria-label="Show"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value as FoodFilter)}
+                  >
+                    <option value="all">All foods</option>
+                    <option value="low-stock">Low stock</option>
+                    <option value="usda">USDA foods</option>
+                    <option value="custom">Custom foods</option>
+                  </NativeSelect>
+                  <NativeSelect
+                    aria-label="Sort by"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value as SortKey)}
+                  >
+                    <option value="name-asc">Name (A–Z)</option>
+                    <option value="name-desc">Name (Z–A)</option>
+                    <option value="quantity-desc">Most first</option>
+                    <option value="quantity-asc">Least first</option>
+                  </NativeSelect>
+                </div>
+              </div>
+
+              {visible.length === 0 ? (
+                <p className="py-12 text-center text-muted-foreground">
+                  No foods match these filters.{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    onClick={() => {
+                      setQuery("");
+                      setFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </p>
+              ) : (
+                <ul
+                  className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  aria-label="Foods in this pantry"
+                >
+                  {visible.map((item) => (
+                    <li key={item.foodId}>
+                      <PantryFoodCard
+                        item={item}
+                        busy={pending && busyId === item.foodId}
+                        onIncrease={increase}
+                        onDecrease={decrease}
+                        onEditQuantity={setEditing}
+                        onRemove={(i) =>
+                          setConfirm({ kind: "remove", item: i })
+                        }
+                        onShowDetails={setDetails}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-sm text-muted-foreground">
+                Showing {visible.length} of {foods.length}{" "}
+                {foods.length === 1 ? "food" : "foods"}
+                {lowStockCount > 0 ? (
+                  <>
+                    {" "}
+                    · <Badge variant="clay">{lowStockCount} low</Badge>
+                  </>
+                ) : null}
+              </p>
+            </>
+          )}
+        </div>
+
+        <aside className="min-w-0">
+          <MembersPanel
+            pantry={pantry}
+            members={members}
+            invites={invites}
+            currentUserId={currentUserId}
+          />
+        </aside>
+      </div>
+
+      <QuantityDialog
+        pantryId={pantry.pantryId}
+        item={editing}
+        onClose={() => setEditing(null)}
+      />
+      <FoodDetailsDialog
+        foodId={details?.foodId ?? null}
+        foodName={details?.food.foodName}
+        onClose={() => setDetails(null)}
+      />
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(open) => (open ? null : setConfirm(null))}
+        onConfirm={onConfirm}
+        title={
+          confirm?.kind === "use-last"
+            ? `Use the last of ${confirm.item.food.foodName}?`
+            : `Remove ${confirm?.item.food.foodName ?? "this food"}?`
+        }
+        description={
+          confirm?.kind === "use-last"
+            ? `This uses the remaining ${formatQuantity(confirm.item.quantity)} and removes it from the pantry.`
+            : "It will be taken off this pantry's list. The food stays in the catalog."
+        }
+        confirmLabel={confirm?.kind === "use-last" ? "Use it up" : "Remove"}
+        cancelLabel="Keep it"
+      />
+    </>
+  );
+}

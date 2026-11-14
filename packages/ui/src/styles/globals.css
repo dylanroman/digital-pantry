@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* Scan the shared components for class names. */
+@source "../";
+
+/*
+ * Warm kitchen palette. Text/background pairs are chosen to meet WCAG AA
+ * contrast (4.5:1 for body text) on the off-white surfaces.
+ */
+@theme {
+  --color-background: #faf7f2;
+  --color-foreground: #2b2620;
+  --color-card: #ffffff;
+  --color-card-foreground: #2b2620;
+  --color-muted: #f2ede5;
+  --color-muted-foreground: #6b6158;
+  --color-border: #e6dfd4;
+  --color-input: #d9d0c3;
+  --color-ring: #5b7f5e;
+
+  --color-primary: #47664a;
+  --color-primary-hover: #3b563e;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #e7efe5;
+  --color-primary-soft-foreground: #2f4a32;
+
+  --color-secondary: #efe8dc;
+  --color-secondary-foreground: #3a332b;
+
+  --color-destructive: #b42318;
+  --color-destructive-hover: #9a1d14;
+  --color-destructive-foreground: #ffffff;
+  --color-destructive-soft: #fde8e6;
+  --color-destructive-soft-foreground: #8f1d14;
+
+  --color-warning-soft: #fdf1d6;
+  --color-warning-soft-foreground: #7a4b06;
+  --color-warning-border: #f2d38f;
+
+  --color-clay-soft: #fbe9df;
+  --color-clay-soft-foreground: #8a3a17;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  --shadow-card: 0 1px 2px rgb(43 38 32 / 0.04), 0 2px 8px rgb(43 38 32 / 0.04);
+  --shadow-overlay: 0 16px 48px rgb(43 38 32 / 0.18);
+
+  --animate-fade-in: fade-in 150ms ease-out;
+  --animate-dialog-in: dialog-in 160ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -48%) scale(0.98);
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-primary-soft);
+  }
+}

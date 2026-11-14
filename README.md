@@ -1,8 +1,10 @@
 # Digital Pantry
 
-A pnpm + Turborepo monorepo for the Digital Pantry backend. On this branch (`separate-api-front`) the frontend apps have been split out, so the repo holds the API and shared packages. Users keep shared pantries, invite household members, and track how much of each food they have.
+A pnpm + Turborepo monorepo for Digital Pantry: users keep shared pantries, invite household members, and track how much of each food they have. The API and the web front end are **separate apps**: the web app only talks to the API over HTTP.
 
-> **API documentation:** [`apps/api/README.md`](apps/api/README.md) is the canonical reference. It covers setup, environment variables, authentication, every endpoint with request and response examples, error handling, testing and deployment. This page is only an overview.
+> **Docs:** [`apps/api/README.md`](apps/api/README.md) is the canonical API reference, and [`apps/web/README.md`](apps/web/README.md) covers the front end.
+>
+> The API README covers setup, environment variables, authentication, every endpoint with request and response examples, error handling, testing and deployment. This page is only an overview.
 
 ## ERD
 
@@ -15,7 +17,8 @@ The ERD source is [`apps/api/docs/erd.mmd`](apps/api/docs/erd.mmd) (Mermaid), th
 | Path                         | Package                   | Description                                                                  |
 | ---------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
 | `apps/api`                   | `api`                     | NestJS 12 REST API, Prisma 7, PostgreSQL 18, argon2id + JWT auth (port 4000) |
-| `packages/ui`                | `@repo/ui`                | Shared React components                                                      |
+| `apps/web`                   | `web`                     | Next.js 16 front end (port 3000); talks to the API from its server           |
+| `packages/ui`                | `@repo/ui`                | Design system: Tailwind 4 tokens + accessible Radix-based components         |
 | `packages/eslint-config`     | `@repo/eslint-config`     | Shared ESLint configs (the API extends `base`)                               |
 | `packages/typescript-config` | `@repo/typescript-config` | Shared `tsconfig` presets                                                    |
 
@@ -33,20 +36,21 @@ pnpm db:up                          # PostgreSQL on localhost:5433
 pnpm db:migrate:deploy
 pnpm db:seed
 cd ../..
+cp apps/web/.env.example apps/web/.env.local
 
-pnpm dev                            # api :4000 (Swagger at /docs)
+pnpm dev                            # api :4000 (Swagger at /docs), web :3000
 ```
 
 ## Common commands (repository root)
 
-| Command            | What it does                                           |
-| ------------------ | ------------------------------------------------------ |
-| `pnpm dev`         | Runs every app in development mode                     |
-| `pnpm build`       | Builds every app                                       |
-| `pnpm lint`        | Lints every package                                    |
-| `pnpm check-types` | Type-checks every package                              |
-| `pnpm test`        | Unit tests                                             |
-| `pnpm test:e2e`    | API end-to-end tests (needs `pnpm --filter api db:up`) |
-| `pnpm format`      | Prettier                                               |
+| Command            | What it does                                                        |
+| ------------------ | ------------------------------------------------------------------- |
+| `pnpm dev`         | Runs every app in development mode                                  |
+| `pnpm build`       | Builds every app                                                    |
+| `pnpm lint`        | Lints every package                                                 |
+| `pnpm check-types` | Type-checks every package                                           |
+| `pnpm test`        | Unit tests                                                          |
+| `pnpm test:e2e`    | API e2e tests + web browser tests (needs `pnpm --filter api db:up`) |
+| `pnpm format`      | Prettier                                                            |
 
 To target one package, use a filter, e.g. `pnpm turbo run dev --filter=api`. See the [Turborepo docs](https://turborepo.dev/docs) for filtering, caching and remote caching.

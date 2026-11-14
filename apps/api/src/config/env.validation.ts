@@ -108,9 +108,11 @@ export class EnvironmentVariables {
    * api.data.gov key for USDA FoodData Central. Optional: without it, adding a
    * food by fdcId only works for USDA foods already in the database.
    */
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
+  )
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
   FDC_API_KEY?: string;
 
   @IsUrl({ require_tld: false, protocols: ["https", "http"] })

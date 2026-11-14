@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+
+import { expect, test } from "@playwright/test";
+
+import { createUser, PASSWORD } from "./fixtures";
+
+test("sign up, log out, and log back in", async ({ page }) => {
+  const email = `e2e-${randomUUID()}@example.com`;
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole("link", { name: "Create an account" }).click();
+
+  await page.getByLabel("First name").fill("Grace");
+  await page.getByLabel("Last name").fill("Hopper");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page).toHaveURL(/\/pantries$/);
+  await expect(page.getByText("Hi, Grace")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "No pantries yet" }),
+  ).toBeVisible();
+
+  // The session cookie is httpOnly: page scripts can't read the token.
+  expect(await page.evaluate(() => document.cookie)).not.toContain(
+    "dp_session",
+  );
+
+  await page.getByRole("button", { name: /log out/i }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.getByLabel("Email").fill(email.toUpperCase());
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/pantries$/);
+});
+
+test("shows server-side validation from the API", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("First name").fill("Weak");
+  await page.getByLabel("Last name").fill("Password");
+  await page.getByLabel("Email").fill(`e2e-${randomUUID()}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill("short");
+  await page.getByLabel("Confirm password").fill("short");
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(
+    page.getByText(/Password must be 12-128 characters/),
+  ).toBeVisible();
+  // The typed values are kept.
+  await expect(page.getByLabel("First name")).toHaveValue("Weak");
+});
+
+test("rejects a wrong password", async ({ page }) => {
+  const user = await createUser();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password").fill("Wrong-Password-1");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Invalid email or password" }),
+  ).toBeVisible();
+});
+
+test("redirects signed-out users to login and back afterwards", async ({
+  page,
+}) => {
+  const user = await createUser();
+  await page.goto("/foods?show=usda");
+  await expect(page).toHaveURL(/\/login\?next=%2Ffoods%3Fshow%3Dusda$/);
+
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/foods\?show=usda$/);
+});
+
+test("an invalid session cookie sends the user to log in again", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([
+    { name: "dp_session", value: "not-a-real-token", url: baseURL! },
+  ]);
+  await page.goto("/pantries");
+  await expect(page).toHaveURL(/\/login\?expired=1$/);
+  await expect(page.getByText("Your session ended")).toBeVisible();
+});

@@ -50,6 +50,18 @@ describe("validateEnv", () => {
     }
   });
 
+  it("treats an empty FDC_API_KEY as not set", () => {
+    expect(
+      validateEnv({ ...BASE, FDC_API_KEY: "" }).FDC_API_KEY,
+    ).toBeUndefined();
+    expect(
+      validateEnv({ ...BASE, FDC_API_KEY: "   " }).FDC_API_KEY,
+    ).toBeUndefined();
+    expect(validateEnv({ ...BASE, FDC_API_KEY: "abc" }).FDC_API_KEY).toBe(
+      "abc",
+    );
+  });
+
   it("refuses the example secret in production", () => {
     expect(() =>
       validateEnv({
