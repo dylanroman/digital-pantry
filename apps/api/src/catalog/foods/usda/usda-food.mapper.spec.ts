@@ -3,6 +3,7 @@ import {
   fdcCategoryName,
   mapFdcFood,
   normalizeUnitName,
+  toUsdaDataType,
 } from "./usda-food.mapper";
 
 /** Real FDC response: Cheerios, 20 GRM serving, nutrients per 100 g. */
@@ -55,6 +56,7 @@ describe("mapFdcFood", () => {
     });
     expect(milk).toEqual({
       fdcId: 1,
+      dataType: "BRANDED",
       foodName: "WHOLE MILK",
       brandName: "Acme Dairy",
       categoryName: null,
@@ -143,5 +145,81 @@ describe("normalizeUnitName", () => {
     ["ONZ", "ONZ"],
   ])("%s -> %s", (raw, expected) => {
     expect(normalizeUnitName(raw)).toBe(expected);
+  });
+
+  describe("Foundation and SR Legacy foods", () => {
+    const banana = {
+      fdcId: 173944,
+      description: "Bananas, raw",
+      dataType: "SR Legacy",
+      brandOwner: "should be ignored",
+      foodCategory: { description: "Fruits and Fruit Juices" },
+      foodPortions: [
+        { sequenceNumber: 1, modifier: "cup, mashed", gramWeight: 225 },
+        {
+          sequenceNumber: 5,
+          modifier: 'medium (7" to 7-7/8" long)',
+          gramWeight: 118,
+        },
+        { sequenceNumber: 8, modifier: "NLEA serving", gramWeight: 126 },
+      ],
+      foodNutrients: [
+        { amount: 89, nutrient: { name: "Energy", unitName: "KCAL" } },
+        { amount: 358, nutrient: { name: "Potassium, K", unitName: "MG" } },
+        {
+          amount: 0.93,
+          nutrient: { name: "Specific Gravity", unitName: "SP_GR" },
+        },
+      ],
+    };
+
+    it("uses a medium portion as the serving and converts per-100 g amounts", () => {
+      expect(mapFdcFood(banana)).toEqual({
+        fdcId: 173944,
+        dataType: "SR_LEGACY",
+        foodName: "Bananas, raw",
+        brandName: null,
+        categoryName: "Fruits and Fruit Juices",
+        serving: { amount: "118.000", unitName: "g" },
+        nutrients: [
+          { nutrientName: "Energy", unitName: "kcal", amount: "105.0200" },
+          { nutrientName: "Potassium, K", unitName: "mg", amount: "422.4400" },
+        ],
+      });
+    });
+
+    it("falls back to a standard serving, the first portion, then 100 g", () => {
+      const serving = (portions: object[]) =>
+        mapFdcFood({
+          ...banana,
+          dataType: "Foundation",
+          foodPortions: portions,
+        }).serving;
+      expect(
+        serving([
+          { sequenceNumber: 1, modifier: "cup", gramWeight: 150 },
+          {
+            sequenceNumber: 2,
+            portionDescription: "NLEA serving",
+            gramWeight: 126,
+          },
+        ]),
+      ).toEqual({ amount: "126.000", unitName: "g" });
+      expect(
+        serving([
+          { sequenceNumber: 2, portionDescription: "Peeled", gramWeight: 115 },
+          { sequenceNumber: 1, portionDescription: "Bad", gramWeight: 0 },
+        ]),
+      ).toEqual({ amount: "115.000", unitName: "g" });
+      expect(serving([])).toEqual({ amount: "100.000", unitName: "g" });
+    });
+  });
+
+  it("maps FDC dataType strings and rejects other datasets", () => {
+    expect(toUsdaDataType("Branded")).toBe("BRANDED");
+    expect(toUsdaDataType("SR Legacy")).toBe("SR_LEGACY");
+    expect(toUsdaDataType("foundation_food")).toBe("FOUNDATION");
+    expect(toUsdaDataType("Survey (FNDDS)")).toBeNull();
+    expect(toUsdaDataType(undefined)).toBeNull();
   });
 });

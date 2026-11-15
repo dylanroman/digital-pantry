@@ -20,6 +20,7 @@ describe("food mappers", () => {
       foodId: "f1",
       sourceType: "USER_DEFINED",
       fdcId: null,
+      usdaDataType: null,
       foodName: "Leftover Chili",
       brand: null,
       category: null,
@@ -37,7 +38,7 @@ describe("food mappers", () => {
       sourceType: "USDA_BRANDED",
       foodName: "Oats",
       createdAt: CREATED_AT,
-      usdaFood: { fdcId: 123, lastSyncedAt: CREATED_AT },
+      usdaFood: { fdcId: 123, dataType: "BRANDED", lastSyncedAt: CREATED_AT },
       userFood: null,
       foodBrand: { brand: { brandId: "b1", brandName: "Acme" } },
       foodCategory: { category: { categoryId: "c1", categoryName: "Cereal" } },
@@ -55,6 +56,7 @@ describe("food mappers", () => {
     });
     expect(dto).toMatchObject({
       fdcId: 123,
+      usdaDataType: "BRANDED",
       servingSize: "40.000",
       servingSizeUnit: { unitId: "g", unitName: "g" },
       brand: { brandId: "b1", brandName: "Acme" },

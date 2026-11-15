@@ -10,7 +10,7 @@ A pnpm + Turborepo monorepo for Digital Pantry: users keep shared pantries, invi
 
 ![Digital Pantry ERD](apps/api/docs/erd.jpeg)
 
-The ERD source is [`apps/api/docs/erd.mmd`](apps/api/docs/erd.mmd) (Mermaid), the source of truth for the database; the image above is rendered from it. It is implemented in [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma). Version 2 lets `Food` be either a USDA branded food or a user-defined food; version 3 moves a food's serving size into its own `ServingSize` table; version 4 removes every nullable column (USDA and user-defined foods become `UsdaFood`/`UserFood` subtype tables, and brand moves to `FoodBrand`). The schema is in 3NF/BCNF; see the API README's Normalization section. Adding a food to a pantry by USDA `fdcId` looks it up locally first and imports it from USDA FoodData Central if missing. Version 5 adds USDA FoodData Central categories (`Category`, `FoodCategory`) and an optional note per pantry item (`PantryFoodNote`), still with no nullable columns. The web app's **Add food** dialog searches USDA's branded foods (`GET /usda/foods`) and adds a hit with a quantity and note. Pantry items have no expiration dates. Version 6 adds a local copy of USDA's ~440,000 current branded foods (loaded from USDA's bulk download with `pnpm --filter api db:load-usda`) for fast fuzzy search, **barcode scanning** and **receipt scanning**: receipts are read on the device with Tesseract.js, matched to foods, reviewed, and added in one step.
+The ERD source is [`apps/api/docs/erd.mmd`](apps/api/docs/erd.mmd) (Mermaid), the source of truth for the database; the image above is rendered from it. It is implemented in [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma). Version 2 lets `Food` be either a USDA branded food or a user-defined food; version 3 moves a food's serving size into its own `ServingSize` table; version 4 removes every nullable column (USDA and user-defined foods become `UsdaFood`/`UserFood` subtype tables, and brand moves to `FoodBrand`). The schema is in 3NF/BCNF; see the API README's Normalization section. Adding a food to a pantry by USDA `fdcId` looks it up locally first and imports it from USDA FoodData Central if missing. Version 5 adds USDA FoodData Central categories (`Category`, `FoodCategory`) and an optional note per pantry item (`PantryFoodNote`), still with no nullable columns. The web app's **Add food** dialog searches USDA's branded foods (`GET /usda/foods`) and adds a hit with a quantity and note. Pantry items have no expiration dates. Version 6 adds a local copy of USDA's ~440,000 current branded foods (loaded from USDA's bulk download with `pnpm --filter api db:load-usda`) for fast fuzzy search, **barcode scanning** and **receipt scanning**: receipts are read on the device with Tesseract.js, matched to foods, reviewed, and added in one step. Version 7 adds USDA's Foundation and SR Legacy datasets (about 8,200 generic foods such as "Bananas, raw"), so produce and other unbranded foods can be found and matched, with full nutrition.
 
 ## What's inside
 
@@ -35,7 +35,7 @@ cp .env.test.example .env.test
 pnpm db:up                          # PostgreSQL on localhost:5433
 pnpm db:migrate:deploy
 pnpm db:seed
-pnpm db:load-usda <FoodData_Central_branded_food_csv_<date>.zip>   # optional, ~2 min
+pnpm db:load-usda <branded.zip> <foundation.zip> <sr_legacy.zip>   # optional, ~2.5 min
 cd ../..
 cp apps/web/.env.example apps/web/.env.local
 

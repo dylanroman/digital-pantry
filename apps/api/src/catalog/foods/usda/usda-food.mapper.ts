@@ -1,9 +1,11 @@
-import { Prisma } from "../../../generated/prisma/client";
+import { Prisma, UsdaDataType } from "../../../generated/prisma/client";
 import { normalizeCategoryName } from "../../categories/category-name";
 
 /** Everything needed to write one USDA food into our tables. */
 export interface UsdaFoodImport {
   fdcId: number;
+  /** Which FDC dataset the food comes from. */
+  dataType: UsdaDataType;
   foodName: string;
   brandName: string | null;
   /** Normalized USDA branded-food category, if any. */
@@ -35,6 +37,65 @@ const UNIT_ALIASES: Record<string, string> = {
   iu: "IU",
 };
 
+/** True for nutrient units we understand (g, mg, µg, kcal, kJ, IU). */
+export function isKnownUnit(raw: string): boolean {
+  return raw.trim().toLowerCase() in UNIT_ALIASES;
+}
+
+/** FDC dataType strings -> our enum; other datasets (e.g. Survey) are unsupported. */
+const DATA_TYPES: Record<string, UsdaDataType> = {
+  branded: UsdaDataType.BRANDED,
+  foundation: UsdaDataType.FOUNDATION,
+  "sr legacy": UsdaDataType.SR_LEGACY,
+  // Bulk-download spellings (food.csv data_type).
+  branded_food: UsdaDataType.BRANDED,
+  foundation_food: UsdaDataType.FOUNDATION,
+  sr_legacy_food: UsdaDataType.SR_LEGACY,
+};
+
+export function toUsdaDataType(
+  raw: string | null | undefined,
+): UsdaDataType | null {
+  return raw ? (DATA_TYPES[raw.trim().toLowerCase()] ?? null) : null;
+}
+
+/** Generic foods without a usable portion are measured per 100 g. */
+export const DEFAULT_GENERIC_SERVING_GRAMS = 100;
+
+/**
+ * Picks the serving for a Foundation / SR Legacy food from its household
+ * portions: a "medium" one, then a standard serving ("NLEA serving",
+ * "serving"), then the first by sequence. Returns grams, or null.
+ */
+export function chooseServingGrams(
+  portions: {
+    gramWeight?: number | null;
+    sequenceNumber?: number | null;
+    portionDescription?: string | null;
+    modifier?: string | null;
+  }[],
+): number | null {
+  const usable = portions
+    .filter(
+      (p) =>
+        typeof p.gramWeight === "number" &&
+        Number.isFinite(p.gramWeight) &&
+        p.gramWeight > 0,
+    )
+    .sort(
+      (a, b) =>
+        (a.sequenceNumber ?? Number.MAX_SAFE_INTEGER) -
+        (b.sequenceNumber ?? Number.MAX_SAFE_INTEGER),
+    );
+  const label = (p: (typeof usable)[number]) =>
+    `${p.portionDescription ?? ""} ${p.modifier ?? ""}`.toLowerCase();
+  const pick =
+    usable.find((p) => /\bmedium\b/.test(label(p))) ??
+    usable.find((p) => /\bserving\b/.test(label(p))) ??
+    usable[0];
+  return pick?.gramWeight ?? null;
+}
+
 export function normalizeUnitName(raw: string): string {
   const key = raw.trim().toLowerCase();
   return UNIT_ALIASES[key] ?? raw.trim();
@@ -54,12 +115,14 @@ const MAX_NUTRIENT = new Prisma.Decimal("9999999999.9999"); // DECIMAL(14,4)
 export function mapFdcFood(fdc: {
   fdcId: number;
   description: string;
+  dataType?: string | null;
   brandName?: string | null;
   brandOwner?: string | null;
   brandedFoodCategory?: string | null;
   foodCategory?: string | { description?: string } | null;
   servingSize?: number | null;
   servingSizeUnit?: string | null;
+  foodPortions?: Parameters<typeof chooseServingGrams>[0] | null;
   foodNutrients?:
     | {
         amount?: number | null;
@@ -67,9 +130,21 @@ export function mapFdcFood(fdc: {
       }[]
     | null;
 }): UsdaFoodImport {
-  const brandName = fdcBrandName(fdc);
+  const dataType = toUsdaDataType(fdc.dataType) ?? UsdaDataType.BRANDED;
+  const generic = dataType !== UsdaDataType.BRANDED;
+  const brandName = generic ? null : fdcBrandName(fdc);
 
-  const serving = fdcServing(fdc.servingSize, fdc.servingSizeUnit);
+  // Branded foods state a serving; generic foods have household portions
+  // (or nothing, in which case nutrients are shown per 100 g).
+  const serving = generic
+    ? fdcServing(
+        chooseServingGrams(fdc.foodPortions ?? []) ??
+          (fdc.servingSize && /^(g|grm)$/i.test(fdc.servingSizeUnit ?? "")
+            ? fdc.servingSize
+            : DEFAULT_GENERIC_SERVING_GRAMS),
+        "g",
+      )
+    : fdcServing(fdc.servingSize, fdc.servingSizeUnit);
 
   const per100 =
     serving && (serving.unitName === "g" || serving.unitName === "ml")
@@ -82,7 +157,7 @@ export function mapFdcFood(fdc: {
     for (const entry of fdc.foodNutrients ?? []) {
       const name = entry.nutrient?.name?.trim();
       const rawUnit = entry.nutrient?.unitName?.trim();
-      if (!name || !rawUnit) continue;
+      if (!name || !rawUnit || !isKnownUnit(rawUnit)) continue;
       if (typeof entry.amount !== "number" || !Number.isFinite(entry.amount))
         continue;
       if (entry.amount < 0) continue;
@@ -107,6 +182,7 @@ export function mapFdcFood(fdc: {
 
   return {
     fdcId: fdc.fdcId,
+    dataType,
     foodName: fdc.description.trim(),
     brandName,
     categoryName: fdcCategoryName(fdc),

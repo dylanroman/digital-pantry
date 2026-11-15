@@ -1,21 +1,37 @@
 import { Badge } from "@repo/ui/badge";
 import { Landmark, PenLine, Tag } from "lucide-react";
 
-import type { FoodSummary } from "@/lib/api/types";
+import type { FoodSummary, UsdaDataType } from "@/lib/api/types";
 import { formatQuantity } from "@/lib/decimal";
+
+export const USDA_DATASET_LABEL: Record<UsdaDataType, string> = {
+  BRANDED: "Branded Foods",
+  FOUNDATION: "Foundation Foods",
+  SR_LEGACY: "SR Legacy",
+};
+
+/** Foundation and SR Legacy foods are generic: "Bananas, raw", no brand. */
+export const isGenericUsda = (dataType: UsdaDataType | null | undefined) =>
+  dataType === "FOUNDATION" || dataType === "SR_LEGACY";
 
 export function SourceBadge({
   food,
 }: {
-  food: Pick<FoodSummary, "sourceType" | "fdcId">;
+  food: Pick<FoodSummary, "sourceType" | "fdcId" | "usdaDataType">;
 }) {
+  const generic = isGenericUsda(food.usdaDataType);
+  const dataset = food.usdaDataType
+    ? `USDA ${USDA_DATASET_LABEL[food.usdaDataType]}`
+    : "USDA";
   return food.sourceType === "USDA_BRANDED" ? (
     <Badge
       variant="success"
-      title={food.fdcId ? `FoodData Central ID ${food.fdcId}` : undefined}
+      title={
+        food.fdcId ? `${dataset}, FoodData Central ID ${food.fdcId}` : dataset
+      }
     >
       <Landmark aria-hidden="true" />
-      USDA
+      {generic ? "USDA generic" : "USDA"}
     </Badge>
   ) : (
     <Badge variant="warning">

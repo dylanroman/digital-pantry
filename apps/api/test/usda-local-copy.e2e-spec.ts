@@ -9,6 +9,7 @@ import {
   createTestApp,
   createUserFood,
   loadSampleFdcProducts,
+  loadSampleGenericFoods,
   registerUser,
   type RegisteredUser,
   resetDatabase,
@@ -29,6 +30,7 @@ class OfflineFdc {
 
 interface Hit {
   fdcId: number;
+  dataType: "BRANDED" | "FOUNDATION" | "SR_LEGACY";
   foodName: string;
   brandName: string | null;
   categoryName: string | null;
@@ -36,8 +38,9 @@ interface Hit {
   servingSizeUnit: string | null;
   foodId: string | null;
 }
-interface Candidate extends Omit<Hit, "fdcId"> {
+interface Candidate extends Omit<Hit, "fdcId" | "dataType"> {
   fdcId: number | null;
+  usdaDataType: Hit["dataType"] | null;
   reason: string;
   sourceType: string;
 }
@@ -154,6 +157,178 @@ describe("Local USDA copy, barcodes and receipts (e2e)", () => {
     });
   });
 
+  describe("Foundation and SR Legacy foods", () => {
+    beforeEach(async () => {
+      await loadSampleGenericFoods(ctx.prisma, "FOUNDATION");
+      await loadSampleGenericFoods(ctx.prisma, "SR_LEGACY");
+    });
+
+    it("loads generic foods with their USDA food group, serving and nutrients", async () => {
+      expect(await loadSampleGenericFoods(ctx.prisma, "FOUNDATION")).toEqual({
+        // Strawberries listed twice (newest kept); QC material and the
+        // sample row skipped.
+        products: 4,
+        withCategory: 4,
+        withPortion: 1,
+        // Specific gravity (unknown unit) and a negative amount skipped.
+        nutrientAmounts: 7,
+      });
+      expect(await loadSampleGenericFoods(ctx.prisma, "SR_LEGACY")).toEqual({
+        products: 3,
+        withCategory: 3,
+        withPortion: 3,
+        nutrientAmounts: 6,
+      });
+      const counts = await ctx.prisma.fdcProduct.groupBy({
+        by: ["dataType"],
+        _count: true,
+        orderBy: { dataType: "asc" },
+      });
+      expect(counts.map((c) => [c.dataType, c._count])).toEqual([
+        ["BRANDED", 10],
+        ["FOUNDATION", 4],
+        ["SR_LEGACY", 3],
+      ]);
+      const servings = await ctx.prisma.fdcProductServing.findMany({
+        where: { fdcId: { in: [1105314, 1105073, 173944, 171287, 170000] } },
+        orderBy: { fdcId: "asc" },
+      });
+      expect(
+        servings.map((s) => [s.fdcId, s.amount.toString(), s.unitName]),
+      ).toEqual([
+        [170000, "110", "g"], // "medium" beats the first portion
+        [171287, "50", "g"], // the only portion
+        [173944, "118", "g"], // "medium"
+        [1105073, "100", "g"], // no portions: per 100 g
+        [1105314, "115", "g"], // "Peeled"
+      ]);
+      expect(
+        await ctx.prisma.category.findUnique({
+          where: { categoryName: "Fruits and Fruit Juices" },
+        }),
+      ).not.toBeNull();
+    });
+
+    it("reloading one dataset keeps the others", async () => {
+      await loadSampleFdcProducts(ctx.prisma);
+      expect(
+        await ctx.prisma.fdcProduct.count({ where: { dataType: "SR_LEGACY" } }),
+      ).toBe(3);
+      await loadSampleGenericFoods(ctx.prisma, "SR_LEGACY");
+      expect(
+        await ctx.prisma.fdcProduct.count({ where: { dataType: "BRANDED" } }),
+      ).toBe(10);
+    });
+
+    it("ranks Foundation foods first, then SR Legacy, then branded", async () => {
+      const hits = async (query: string) =>
+        ((await search(query).expect(200)).body as { data: Hit[] }).data;
+      const bananas = await hits("bananas");
+      expect(bananas.map((h) => h.dataType)).toEqual([
+        "FOUNDATION",
+        "FOUNDATION",
+        "SR_LEGACY",
+      ]);
+      expect(bananas.find((h) => h.fdcId === 1105314)).toMatchObject({
+        foodName: "Bananas, ripe and slightly ripe, raw",
+        brandName: null,
+        categoryName: "Fruits and Fruit Juices",
+        servingSize: "115.000",
+      });
+      // Singular/plural, and SR Legacy when Foundation has no match.
+      expect((await hits("banana"))[0].dataType).toBe("FOUNDATION");
+      expect((await hits("strawberry"))[0]).toMatchObject({
+        foodName: "Strawberries, raw",
+        dataType: "FOUNDATION",
+      });
+      expect((await hits("onion"))[0]).toMatchObject({
+        foodName: "Onions, raw",
+        dataType: "SR_LEGACY",
+      });
+      // Foundation can't match a brand, so branded products stay first there.
+      expect((await hits("cheerios"))[0].dataType).toBe("BRANDED");
+    });
+
+    it("imports a generic food completely from the local copy", async () => {
+      const pantryId = await createPantry(ctx, user);
+      const res = await ctx
+        .http()
+        .post(`/pantries/${pantryId}/foods`)
+        .set(user.auth)
+        .send({ fdcId: 173944, quantity: "6" })
+        .expect(201);
+      const food = (res.body as { data: { food: Record<string, unknown> } })
+        .data.food;
+      expect(food).toMatchObject({
+        fdcId: 173944,
+        usdaDataType: "SR_LEGACY",
+        sourceType: "USDA_BRANDED",
+        foodName: "Bananas, raw",
+        brand: null,
+        category: { categoryName: "Fruits and Fruit Juices" },
+        servingSize: "118.000",
+        servingSizeUnit: { unitName: "g" },
+      });
+      const detail = await ctx
+        .http()
+        .get(`/foods/${food.foodId as string}`)
+        .set(user.auth)
+        .expect(200);
+      const nutrients = (
+        detail.body as {
+          data: {
+            nutrients: {
+              nutrientName: string;
+              amount: string;
+              unit: { unitName: string };
+            }[];
+          };
+        }
+      ).data.nutrients.map((n) => [n.nutrientName, n.amount, n.unit.unitName]);
+      // Per 100 g x 118 g. No USDA call: the fake FDC client would fail.
+      expect(nutrients).toEqual([
+        ["Energy", "105.0200", "kcal"],
+        ["Potassium, K", "422.4400", "mg"],
+        ["Protein", "1.2862", "g"],
+      ]);
+    });
+
+    it("prefers a Foundation food over a matching food already in the catalog", async () => {
+      const pantryId = await createPantry(ctx, user);
+      // Import SR Legacy bananas, so they're a catalog food.
+      await ctx
+        .http()
+        .post(`/pantries/${pantryId}/foods`)
+        .set(user.auth)
+        .send({ fdcId: 173944, quantity: "1" })
+        .expect(201);
+      const res = await match(user, [{ text: "BANANAS" }]).expect(200);
+      const [line] = (res.body as { data: LineMatch[] }).data;
+      expect(line.candidates[0].usdaDataType).toBe("FOUNDATION");
+      expect(line.candidates.find((c) => c.fdcId === 173944)?.reason).toBe(
+        "catalog",
+      );
+    });
+
+    it("matches produce on receipts", async () => {
+      const res = await match(user, [
+        { text: "BANANAS 0.78" },
+        { text: "STRAWB 1LB 3.99" },
+      ]).expect(200);
+      const [bananas, berries] = (res.body as { data: LineMatch[] }).data;
+      expect(bananas.candidates.map((c) => c.usdaDataType)).toEqual([
+        "FOUNDATION",
+        "FOUNDATION",
+        "SR_LEGACY",
+      ]);
+      expect(bananas.candidates[0].reason).toBe("search");
+      expect(berries.candidates[0]).toMatchObject({
+        foodName: "Strawberries, raw",
+        usdaDataType: "FOUNDATION",
+      });
+    });
+  });
+
   describe("GET /usda/foods (local copy)", () => {
     it("searches name and brand without calling USDA", async () => {
       const res = await search("cheerios").expect(200);
@@ -162,6 +337,7 @@ describe("Local USDA copy, barcodes and receipts (e2e)", () => {
       expect(body.meta.totalItems).toBe(2);
       expect(body.data[0]).toEqual({
         fdcId: 7000001,
+        dataType: "BRANDED",
         foodName: "Cheerios Cereal",
         brandName: "Cheerios",
         categoryName: "Processed Cereal Products",

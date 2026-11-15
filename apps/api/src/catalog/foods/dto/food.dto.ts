@@ -4,7 +4,7 @@ import {
   decimalToString,
   type DecimalLike,
 } from "../../../common/utils/decimal";
-import { FoodSourceType } from "../../../generated/prisma/client";
+import { FoodSourceType, UsdaDataType } from "../../../generated/prisma/client";
 import {
   BrandDto,
   type BrandRow,
@@ -27,7 +27,8 @@ export class FoodSummaryDto {
 
   @ApiProperty({
     enum: FOOD_SOURCE_TYPES,
-    description: "USDA_BRANDED (FoodData Central) or USER_DEFINED",
+    description:
+      "USDA_BRANDED (imported from USDA FoodData Central, any dataset; see usdaDataType) or USER_DEFINED",
   })
   sourceType: FoodSourceType;
 
@@ -38,6 +39,14 @@ export class FoodSummaryDto {
     description: "USDA FoodData Central id; null for user-defined foods",
   })
   fdcId: number | null;
+
+  @ApiProperty({
+    enum: UsdaDataType,
+    nullable: true,
+    description:
+      "USDA dataset: BRANDED (packaged product), FOUNDATION or SR_LEGACY (generic foods). null for user-defined foods",
+  })
+  usdaDataType: UsdaDataType | null;
 
   @ApiProperty({ example: "Rolled Oats" })
   foodName: string;
@@ -139,7 +148,11 @@ export type FoodSummaryRow = {
   sourceType: FoodSourceType;
   foodName: string;
   createdAt: Date;
-  usdaFood: { fdcId: number; lastSyncedAt: Date } | null;
+  usdaFood: {
+    fdcId: number;
+    dataType: UsdaDataType;
+    lastSyncedAt: Date;
+  } | null;
   userFood: { createdBy: string } | null;
   foodBrand: { brand: BrandRow } | null;
   foodCategory: { category: CategoryRow } | null;
@@ -158,6 +171,7 @@ export const toFoodSummaryDto = (food: FoodSummaryRow): FoodSummaryDto => ({
   foodId: food.foodId,
   sourceType: food.sourceType,
   fdcId: food.usdaFood?.fdcId ?? null,
+  usdaDataType: food.usdaFood?.dataType ?? null,
   foodName: food.foodName,
   brand: food.foodBrand ? toBrandDto(food.foodBrand.brand) : null,
   category: food.foodCategory

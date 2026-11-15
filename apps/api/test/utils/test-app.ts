@@ -8,7 +8,13 @@ import { Test, TestingModuleBuilder } from "@nestjs/testing";
 import request from "supertest";
 import type { App } from "supertest/types";
 
-import { loadFdcProducts } from "../../prisma/fdc-products-loader";
+import {
+  type FdcGenericSource,
+  GENERIC_FILES,
+  type GenericDataType,
+  loadFdcGenericFoods,
+  loadFdcProducts,
+} from "../../prisma/fdc-products-loader";
 import { seedCatalog } from "../../prisma/seed-catalog";
 import { AppModule } from "../../src/app.module";
 import { configureApp } from "../../src/app.setup";
@@ -51,6 +57,7 @@ export async function createTestApp(
 const TABLES = [
   "receipt_line_match",
   "fdc_product",
+  "fdc_nutrient",
   "pantry_food_note",
   "pantry_food",
   "food_category",
@@ -176,4 +183,22 @@ export function loadSampleFdcProducts(prisma: PrismaService) {
     brandedFood: () => createReadStream(join(dir, "branded_food.csv")),
     food: () => createReadStream(join(dir, "food.csv")),
   });
+}
+
+/** Loads test/fixtures/fdc-foundation-sample or fdc-sr-legacy-sample. */
+export function loadSampleGenericFoods(
+  prisma: PrismaService,
+  dataType: GenericDataType,
+) {
+  const dir = join(
+    __dirname,
+    dataType === "FOUNDATION"
+      ? "../fixtures/fdc-foundation-sample"
+      : "../fixtures/fdc-sr-legacy-sample",
+  );
+  const source = {} as FdcGenericSource;
+  for (const file of GENERIC_FILES) {
+    source[file] = () => createReadStream(join(dir, file));
+  }
+  return loadFdcGenericFoods(prisma, source, dataType);
 }

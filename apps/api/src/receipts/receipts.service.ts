@@ -11,7 +11,11 @@ import {
   FdcProductsService,
   searchWords,
 } from "../catalog/products/fdc-products.service";
-import { FoodSourceType, type Prisma } from "../generated/prisma/client";
+import {
+  FoodSourceType,
+  type Prisma,
+  UsdaDataType,
+} from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type {
   MatchReason,
@@ -81,7 +85,9 @@ export class ReceiptsService {
     }
     if (expanded) {
       // Catalog foods and USDA search hits compete on the same score: the
-      // share of the line's words found in the name and brand.
+      // share of the line's words found in the name and brand. Ties go to
+      // Foundation Foods, then SR Legacy, then the rest; then to catalog
+      // foods (already imported).
       const words = searchWords(expanded);
       const scored = [
         ...(await this.catalog(userId, expanded)).map((food) => ({
@@ -89,6 +95,7 @@ export class ReceiptsService {
             words,
             `${food.foodName} ${food.foodBrand?.brand.brandName ?? ""}`,
           ),
+          priority: datasetPriority(food.usdaFood?.dataType),
           add: () => candidates.addFood(food, "catalog"),
         })),
         ...(searchable
@@ -96,11 +103,12 @@ export class ReceiptsService {
           : []
         ).map((hit) => ({
           score: wordScore(words, `${hit.foodName} ${hit.brandName ?? ""}`),
+          priority: datasetPriority(hit.dataType),
           add: () => candidates.addProduct(hit, "search"),
         })),
       ];
-      // Stable sort: on a tie the catalog food (already imported) wins.
-      scored.sort((a, b) => b.score - a.score);
+      // Stable sort, so the catalog's order before search hits is kept.
+      scored.sort((a, b) => b.score - a.score || a.priority - b.priority);
       for (const entry of scored) entry.add();
     }
     return { text: line.text, expanded, candidates: candidates.list() };
@@ -178,6 +186,13 @@ export class ReceiptsService {
   }
 }
 
+/** Foundation Foods first, then SR Legacy, then branded and custom foods. */
+function datasetPriority(dataType: UsdaDataType | null | undefined): number {
+  if (dataType === UsdaDataType.FOUNDATION) return 0;
+  if (dataType === UsdaDataType.SR_LEGACY) return 1;
+  return 2;
+}
+
 /** Share of `words` (3+ letters) that appear in `text`. */
 function wordScore(words: string[], text: string): number {
   const long = words.filter((word) => word.length >= 3);
@@ -205,6 +220,7 @@ class CandidateList {
         foodId: food.foodId,
         fdcId: food.fdcId,
         sourceType: food.sourceType,
+        usdaDataType: food.usdaDataType,
         foodName: food.foodName,
         brandName: food.brand?.brandName ?? null,
         categoryName: food.category?.categoryName ?? null,
@@ -226,6 +242,7 @@ class CandidateList {
         foodId: hit.foodId,
         fdcId: hit.fdcId,
         sourceType: FoodSourceType.USDA_BRANDED,
+        usdaDataType: hit.dataType,
         foodName: hit.foodName,
         brandName: hit.brandName,
         categoryName: hit.categoryName,

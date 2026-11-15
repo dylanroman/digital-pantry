@@ -12,7 +12,7 @@ import {
   ValidateNested,
 } from "class-validator";
 
-import { FoodSourceType } from "../../generated/prisma/client";
+import { FoodSourceType, UsdaDataType } from "../../generated/prisma/client";
 import { trimString } from "../../common/utils/normalize";
 
 export const MAX_RECEIPT_LINES = 80;
@@ -74,6 +74,13 @@ export class ReceiptCandidateDto {
 
   @ApiProperty({ enum: FoodSourceType })
   sourceType: FoodSourceType;
+
+  @ApiProperty({
+    enum: UsdaDataType,
+    nullable: true,
+    description: "USDA dataset (null for user-defined foods)",
+  })
+  usdaDataType: UsdaDataType | null;
 
   @ApiProperty({ example: "Whole Milk" })
   foodName: string;

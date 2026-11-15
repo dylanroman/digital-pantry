@@ -50,6 +50,7 @@ describe("User-defined foods (e2e)", () => {
         foodId: expect.any(String),
         sourceType: "USER_DEFINED",
         fdcId: null,
+        usdaDataType: null,
         foodName: "Leftover Chili",
         brand: null,
         category: null,

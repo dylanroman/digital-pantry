@@ -183,3 +183,71 @@ VISA                      7.47</pre>
   );
   await expect(page.getByText(/^Receipt text/)).toBeVisible();
 });
+
+test("add produce from a receipt using USDA generic foods", async ({
+  page,
+  user: _user,
+}) => {
+  await createPantryViaUi(page, "Produce");
+  await page.getByRole("link", { name: "Scan receipt" }).click();
+  await page.getByText("Type or paste receipt lines instead").click();
+  await page
+    .getByRole("textbox", { name: "Receipt lines" })
+    .fill("BANANAS            0.78 F\nSTRAWB 1LB         3.99 F");
+  await page.getByRole("button", { name: "Find matches" }).click();
+
+  // A Foundation food is suggested first (or the one confirmed before).
+  await expect(chosenFood(page, "BANANAS")).toHaveText(/^Bananas, .*raw \(/);
+  await expect(chosenFood(page, "STRAWB 1LB")).toHaveText(/^Strawberries, raw/);
+
+  // Pick the ripe bananas explicitly (Foundation also has overripe ones).
+  const bananaSelect = page.getByRole("combobox", { name: "Food for BANANAS" });
+  const ripe = await bananaSelect
+    .locator("option", { hasText: "Bananas, ripe and slightly ripe, raw" })
+    .first()
+    .getAttribute("value");
+  await bananaSelect.selectOption(ripe ?? "");
+  await page.getByRole("textbox", { name: "Quantity for BANANAS" }).fill("6");
+  await page.getByRole("button", { name: "Add 2 items to Produce" }).click();
+
+  const name = "Bananas, ripe and slightly ripe, raw";
+  const bananas = page.getByRole("article", { name });
+  await expect(
+    bananas.getByRole("button", { name: /^Quantity 6\./ }),
+  ).toBeVisible();
+  await expect(bananas.getByText("USDA generic")).toBeVisible();
+  await expect(bananas.getByText("Fruits and Fruit Juices")).toBeVisible();
+  await expect(bananas.getByText("Serving: 115 g")).toBeVisible();
+
+  // Nutrition came from the local copy (98 kcal per 100 g -> 115 g "Peeled").
+  await bananas
+    .getByRole("button", { name: `Nutrition and details for ${name}` })
+    .click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByText("Foundation Foods")).toBeVisible();
+  await expect(
+    details.getByRole("row", { name: /Energy 112\.7/ }),
+  ).toBeVisible();
+});
+
+test("USDA search shows Foundation foods first for produce", async ({
+  page,
+  user: _user,
+}) => {
+  await createPantryViaUi(page, "Search Produce");
+  await page.getByRole("button", { name: "Add food" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("searchbox", { name: "Search USDA foods" })
+    .fill("banana");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  const first = dialog
+    .getByRole("list", { name: "USDA search results" })
+    .getByRole("listitem")
+    .first();
+  // Foundation Foods first.
+  await expect(first).toContainText(/Bananas, .*raw/);
+  await expect(first.getByTitle(/^USDA Foundation Foods/)).toHaveText(
+    "Generic",
+  );
+});

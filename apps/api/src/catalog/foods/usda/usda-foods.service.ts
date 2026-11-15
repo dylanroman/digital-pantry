@@ -5,13 +5,21 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 
-import { FoodSourceType, type Prisma } from "../../../generated/prisma/client";
+import {
+  FoodSourceType,
+  type Prisma,
+  UsdaDataType,
+} from "../../../generated/prisma/client";
 import { isPrismaError, PrismaErrorCode } from "../../../prisma/prisma-errors";
 import { PrismaService } from "../../../prisma/prisma.service";
 import { FdcProductsService } from "../../products/fdc-products.service";
 import { FdcClient, UsdaImportDisabledError } from "./fdc.client";
 import { toUsdaHttpError } from "./usda-errors";
-import { mapFdcFood, type UsdaFoodImport } from "./usda-food.mapper";
+import {
+  mapFdcFood,
+  toUsdaDataType,
+  type UsdaFoodImport,
+} from "./usda-food.mapper";
 
 type Tx = Prisma.TransactionClient;
 
@@ -23,8 +31,10 @@ export interface ResolvedUsdaFood {
 
 /**
  * Finds a USDA food by FoodData Central id: first in our database, then (if
- * missing) by importing it from FDC. Without an FDC API key, a product from
- * the local copy (fdc_product) is imported without nutrients instead.
+ * missing) by importing it. Foundation / SR Legacy foods in the local copy
+ * (fdc_product) are imported from it completely. Branded foods are fetched
+ * from the FDC API for their nutrients; without an API key, a branded food
+ * in the local copy is imported without nutrients instead.
  */
 @Injectable()
 export class UsdaFoodsService {
@@ -68,14 +78,14 @@ export class UsdaFoodsService {
   }
 
   private async planImport(fdcId: number): Promise<UsdaFoodImport> {
+    const local = await this.products.importPlan(fdcId);
+    if (local && local.dataType !== UsdaDataType.BRANDED) return local;
+
     let fdcFood;
     try {
       fdcFood = await this.fdc.getFood(fdcId);
     } catch (error) {
-      if (error instanceof UsdaImportDisabledError) {
-        const offline = await this.products.importPlan(fdcId);
-        if (offline) return offline;
-      }
+      if (error instanceof UsdaImportDisabledError && local) return local;
       throw toUsdaHttpError(
         error,
         "This food isn't in the database and importing from USDA is not configured",
@@ -84,10 +94,10 @@ export class UsdaFoodsService {
     if (!fdcFood) {
       throw new NotFoundException("No USDA food with that fdcId");
     }
-    if (fdcFood.dataType !== "Branded") {
+    if (!toUsdaDataType(fdcFood.dataType)) {
       throw new UnprocessableEntityException({
         code: "UNSUPPORTED_USDA_FOOD",
-        message: `Only USDA branded foods can be imported (fdcId ${fdcId} is a ${fdcFood.dataType} food)`,
+        message: `Only USDA Branded, Foundation and SR Legacy foods can be imported (fdcId ${fdcId} is a ${fdcFood.dataType} food)`,
       });
     }
     return mapFdcFood(fdcFood);
@@ -120,7 +130,13 @@ export class UsdaFoodsService {
       data: {
         sourceType: FoodSourceType.USDA_BRANDED,
         foodName: plan.foodName,
-        usdaFood: { create: { fdcId: plan.fdcId, lastSyncedAt: new Date() } },
+        usdaFood: {
+          create: {
+            fdcId: plan.fdcId,
+            dataType: plan.dataType,
+            lastSyncedAt: new Date(),
+          },
+        },
         foodBrand: brandId ? { create: { brandId } } : undefined,
         foodCategory: categoryId ? { create: { categoryId } } : undefined,
         servingSize:

@@ -10,6 +10,7 @@ import {
 } from "class-validator";
 
 import { trimString } from "../../../../common/utils/normalize";
+import { UsdaDataType } from "../../../../generated/prisma/client";
 
 export const USDA_SEARCH_MAX_PAGE = 20;
 export const USDA_SEARCH_MAX_PAGE_SIZE = 25;
@@ -48,6 +49,13 @@ export class UsdaSearchQueryDto {
 export class UsdaSearchResultDto {
   @ApiProperty({ example: 2517161, description: "USDA FoodData Central id" })
   fdcId: number;
+
+  @ApiProperty({
+    enum: UsdaDataType,
+    description:
+      "BRANDED (packaged product), FOUNDATION or SR_LEGACY (generic foods like bananas)",
+  })
+  dataType: UsdaDataType;
 
   @ApiProperty({ example: "Cheerios Cereal" })
   foodName: string;

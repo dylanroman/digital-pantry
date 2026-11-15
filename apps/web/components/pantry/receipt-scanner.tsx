@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { isGenericUsda } from "@/components/foods/food-meta";
 import { PageHeader } from "@/components/page-header";
 import { useAction } from "@/hooks/use-action";
 import {
@@ -67,7 +68,11 @@ const REASON_LABEL: Record<ReceiptCandidate["reason"], string> = {
 
 function candidateLabel(c: ReceiptCandidate): string {
   const brand = c.brandName ? ` · ${c.brandName}` : "";
-  return `${c.foodName}${brand} (${REASON_LABEL[c.reason]})`;
+  const reason =
+    c.reason === "search" && isGenericUsda(c.usdaDataType)
+      ? "USDA generic"
+      : REASON_LABEL[c.reason];
+  return `${c.foodName}${brand} (${reason})`;
 }
 
 export function ReceiptScanner({ pantry, stock }: ReceiptScannerProps) {

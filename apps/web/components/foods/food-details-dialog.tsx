@@ -16,7 +16,7 @@ import { getFoodDetail } from "@/lib/actions/pantries";
 import type { FoodDetail } from "@/lib/api/types";
 import { formatQuantity } from "@/lib/decimal";
 
-import { describeServing, SourceBadge } from "./food-meta";
+import { SourceBadge, USDA_DATASET_LABEL, describeServing } from "./food-meta";
 
 type State =
   | { status: "loading" }
@@ -102,6 +102,14 @@ function FoodDetailsBody({ foodId }: { foodId: string }) {
             <SourceBadge food={food} />
           </dd>
         </div>
+        {food.usdaDataType ? (
+          <div>
+            <dt className="text-muted-foreground">USDA dataset</dt>
+            <dd className="mt-1 font-medium">
+              {USDA_DATASET_LABEL[food.usdaDataType]}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt className="text-muted-foreground">Brand</dt>
           <dd className="mt-1 font-medium">{food.brand?.brandName ?? "—"}</dd>

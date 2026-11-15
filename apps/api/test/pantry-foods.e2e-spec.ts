@@ -51,6 +51,7 @@ describe("Pantry foods (e2e)", () => {
         food: {
           foodId: FOODS.oats.foodId,
           fdcId: FOODS.oats.fdcId,
+          usdaDataType: "BRANDED",
           foodName: "Rolled Oats",
           brand: BRANDS.sunrise,
           category: { categoryId: expect.any(String), categoryName: "Cereal" },

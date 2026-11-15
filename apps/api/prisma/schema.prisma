@@ -33,6 +33,17 @@ enum FoodSourceType {
   @@map("food_source_type")
 }
 
+/// Which USDA FoodData Central dataset a food comes from: Branded (packaged
+/// products), Foundation (newer lab data for basic foods) or SR Legacy (the
+/// older Standard Reference for basic foods like "Bananas, raw").
+enum UsdaDataType {
+  BRANDED
+  FOUNDATION
+  SR_LEGACY
+
+  @@map("usda_data_type")
+}
+
 /// UserAuth: credentials, 1:1 with User (shares the same user_id).
 model UserAuth {
   userId       String @id @map("user_id") @db.Uuid
@@ -169,12 +180,15 @@ model Food {
   @@map("food")
 }
 
-/// UsdaFood (subtype): a USDA FoodData Central branded food.
+/// UsdaFood (subtype): a food imported from USDA FoodData Central. The
+/// source_type value USDA_BRANDED predates the generic datasets; data_type
+/// says which dataset the food is from.
 /// A row exists because the food was imported, so last_synced_at is required.
 model UsdaFood {
   foodId       String         @id @map("food_id") @db.Uuid
   sourceType   FoodSourceType @default(USDA_BRANDED) @map("source_type")
   fdcId        Int            @unique @map("fdc_id")
+  dataType     UsdaDataType   @default(BRANDED) @map("data_type")
   lastSyncedAt DateTime       @map("last_synced_at") @db.Timestamptz(3)
 
   food Food @relation(fields: [foodId, sourceType], references: [foodId, sourceType], onDelete: Cascade, onUpdate: Restrict)
@@ -310,16 +324,20 @@ model Unit {
 // view fdc_product_search (pg_trgm), created in the migration.
 // ---------------------------------------------------------------------------
 
-/// FdcProduct: one USDA FoodData Central branded food (latest version per barcode).
+/// FdcProduct: one USDA FoodData Central food: a branded food (latest
+/// version per barcode), or a Foundation / SR Legacy basic food.
 model FdcProduct {
-  fdcId    Int    @id @map("fdc_id")
-  foodName String @map("food_name")
+  fdcId    Int          @id @map("fdc_id")
+  foodName String       @map("food_name")
+  dataType UsdaDataType @map("data_type")
 
-  brand    FdcProductBrand?
-  gtin     FdcProductGtin?
-  category FdcProductCategory?
-  serving  FdcProductServing?
+  brand     FdcProductBrand?
+  gtin      FdcProductGtin?
+  category  FdcProductCategory?
+  serving   FdcProductServing?
+  nutrients FdcProductNutrient[]
 
+  @@index([dataType])
   @@map("fdc_product")
 }
 
@@ -365,6 +383,34 @@ model FdcProductServing {
   product FdcProduct @relation(fields: [fdcId], references: [fdcId], onDelete: Cascade, onUpdate: Cascade)
 
   @@map("fdc_product_serving")
+}
+
+/// FdcNutrient: a nutrient as USDA numbers it (nutrient.csv), with our
+/// normalized unit name. Only Foundation / SR Legacy nutrients are stored.
+model FdcNutrient {
+  nutrientId   Int    @id @map("nutrient_id")
+  nutrientName String @map("nutrient_name")
+  unitName     String @map("unit_name")
+
+  products FdcProductNutrient[]
+
+  @@map("fdc_nutrient")
+}
+
+/// FdcProductNutrient: a Foundation / SR Legacy food's nutrient amount per
+/// 100 g, as USDA reports it (converted to per serving on import). Branded
+/// foods' nutrients aren't stored locally; they're fetched on import.
+model FdcProductNutrient {
+  fdcId      Int     @map("fdc_id")
+  nutrientId Int     @map("nutrient_id")
+  amount     Decimal @map("amount") @db.Decimal(14, 4)
+
+  product  FdcProduct  @relation(fields: [fdcId], references: [fdcId], onDelete: Cascade, onUpdate: Cascade)
+  nutrient FdcNutrient @relation(fields: [nutrientId], references: [nutrientId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([fdcId, nutrientId])
+  @@index([nutrientId])
+  @@map("fdc_product_nutrient")
 }
 
 /// ReceiptLineMatch: a receipt line a user confirmed as a food. Next time the

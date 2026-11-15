@@ -94,6 +94,7 @@ describe("USDA search (e2e)", () => {
     expect(res.body.data).toEqual([
       {
         fdcId: 2517161,
+        dataType: "BRANDED",
         foodName: "Cheerios Cereal",
         brandName: "Cheerios",
         categoryName: "Processed Cereal Products",
@@ -104,6 +105,7 @@ describe("USDA search (e2e)", () => {
       },
       {
         fdcId: FOODS.oats.fdcId,
+        dataType: "BRANDED",
         foodName: "Rolled Oats",
         brandName: "Sunrise Farms",
         categoryName: "Fish - Unprepared/Unprocessed",

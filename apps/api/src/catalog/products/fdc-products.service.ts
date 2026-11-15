@@ -1,10 +1,13 @@
 import { Injectable } from "@nestjs/common";
 
 import { decimalToString } from "../../common/utils/decimal";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, UsdaDataType } from "../../generated/prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { UsdaSearchResultDto } from "../foods/usda/dto/usda-search.dto";
-import type { UsdaFoodImport } from "../foods/usda/usda-food.mapper";
+import {
+  mapFdcFood,
+  type UsdaFoodImport,
+} from "../foods/usda/usda-food.mapper";
 import { barcodeCandidates, type BarcodeCandidateOptions } from "./gtin";
 
 const PRODUCT_INCLUDE = {
@@ -20,6 +23,39 @@ type ProductRow = Prisma.FdcProductGetPayload<{
 const MIN_INDEXED_WORD = 3;
 const MAX_WORDS = 8;
 const FUZZY_THRESHOLD = "0.4";
+
+/**
+ * Ranking bonus per USDA dataset: Foundation Foods first (USDA's current,
+ * lab-analyzed data), then SR Legacy, then branded products. Every result
+ * already contains all the query's words, so the bonus only reorders
+ * relevant matches.
+ */
+export const DATASET_BONUS = {
+  FOUNDATION: 1.5,
+  SR_LEGACY: 0.5,
+  BRANDED: 0,
+} as const;
+const RAW_BONUS = 0.25;
+
+/**
+ * A crude English stem, enough to match singular and plural: berries ->
+ * berr, berry -> berr, tomatoes -> tomato, eggs -> egg.
+ */
+export function stem(word: string): string {
+  if (word.length <= 3) return word;
+  if (word.endsWith("ies")) return word.slice(0, -3);
+  if (word.endsWith("y")) return word.slice(0, -1);
+  if (word.endsWith("oes")) return word.slice(0, -2);
+  if (word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
+  return word;
+}
+
+/** strawberry -> strawberries, lemon -> lemons; plural words stay. */
+export function plural(word: string): string {
+  if (word.length <= 2 || word.endsWith("s")) return word;
+  if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
+  return `${word}s`;
+}
 
 /** Lowercased, de-duplicated words (letters and digits). */
 export function searchWords(text: string): string[] {
@@ -59,18 +95,53 @@ export class FdcProductsService {
     offset = 0,
   ): Promise<ProductSearchPage> {
     const words = searchWords(text);
-    const indexed = words.filter((word) => word.length >= MIN_INDEXED_WORD);
-    if (indexed.length === 0) return { total: 0, items: [] };
+    // Stems match singular and plural ("strawberr" finds strawberry and
+    // strawberries); short words can't use the trigram index.
+    const stems = [...new Set(words.map(stem))].filter(
+      (word) => word.length >= MIN_INDEXED_WORD,
+    );
+    if (stems.length === 0) return { total: 0, items: [] };
     const query = words.join(" ");
-    // Name + brand similarity, plus name similarity so the product itself
-    // outranks a brand that merely contains the word ("Sir Bananas" milk).
+    const variants = [
+      ...new Set([
+        query,
+        words.map(stem).join(" "),
+        words.map(plural).join(" "),
+      ]),
+    ];
+    const best = (column: Prisma.Sql) =>
+      Prisma.sql`GREATEST(${Prisma.join(
+        variants.map((v) => Prisma.sql`word_similarity(${v}, ${column})`),
+      )})`;
+    // Ranking, highest first:
+    // - similarity to name + brand,
+    // - to the name alone, so the product beats a brand that merely contains
+    //   the word ("Sir Bananas" milk),
+    // - how closely the name's first part (what USDA's generic names lead
+    //   with) is the whole query: "Lemons, raw" beats "Lemon peel, raw" and
+    //   "Avocados, raw" beats "Oil, avocado",
+    // - a bonus by dataset (DATASET_BONUS): Foundation Foods first whenever
+    //   one matches, then SR Legacy, then branded products; and a small one
+    //   for raw foods ("Egg, whole, raw" before "Egg, yolk, dried").
     const RANK = Prisma.sql`
-      word_similarity(${query}, s.search_text)
-        + word_similarity(${query}, lower(p.food_name)) DESC,
+      ${best(Prisma.sql`s.search_text`)}
+        + ${best(Prisma.sql`lower(p.food_name)`)}
+        + GREATEST(${Prisma.join(
+          variants.map(
+            (v) =>
+              Prisma.sql`similarity(${v}, split_part(lower(p.food_name), ',', 1))`,
+          ),
+        )})
+        + CASE p.data_type
+            WHEN 'FOUNDATION' THEN ${DATASET_BONUS.FOUNDATION}::real
+            WHEN 'SR_LEGACY' THEN ${DATASET_BONUS.SR_LEGACY}::real
+            ELSE 0::real
+          END
+        + CASE WHEN p.food_name ILIKE '%, raw%' THEN ${RAW_BONUS}::real ELSE 0::real END DESC,
       length(s.search_text), s.fdc_id`;
 
     const conditions = Prisma.join(
-      indexed.map((word) => Prisma.sql`s.search_text LIKE ${`%${word}%`}`),
+      stems.map((word) => Prisma.sql`s.search_text LIKE ${`%${word}%`}`),
       " AND ",
     );
     const exact = await this.prisma.$queryRaw<
@@ -128,18 +199,41 @@ export class FdcProductsService {
   }
 
   /**
-   * What to write when importing a product without calling USDA (used when
-   * no FDC API key is configured). The bulk file has no per-serving
-   * nutrients in this table, so none are imported.
+   * What to write when importing a product from the local copy instead of
+   * calling USDA. Foundation / SR Legacy foods are complete (nutrients are
+   * stored per 100 g and converted to the serving). Branded foods have no
+   * nutrients here, so this is only used for them when no FDC API key is
+   * configured.
    */
   async importPlan(fdcId: number): Promise<UsdaFoodImport | null> {
     const row = await this.prisma.fdcProduct.findUnique({
       where: { fdcId },
-      include: PRODUCT_INCLUDE,
+      include: {
+        ...PRODUCT_INCLUDE,
+        nutrients: { include: { nutrient: true } },
+      },
     });
     if (!row) return null;
+    if (row.dataType !== UsdaDataType.BRANDED) {
+      return mapFdcFood({
+        fdcId: row.fdcId,
+        description: row.foodName,
+        dataType: dataTypeLabel(row.dataType),
+        foodCategory: row.category?.category.categoryName ?? null,
+        servingSize: row.serving ? Number(row.serving.amount) : null,
+        servingSizeUnit: row.serving?.unitName ?? null,
+        foodNutrients: row.nutrients.map((entry) => ({
+          amount: Number(entry.amount),
+          nutrient: {
+            name: entry.nutrient.nutrientName,
+            unitName: entry.nutrient.unitName,
+          },
+        })),
+      });
+    }
     return {
       fdcId: row.fdcId,
+      dataType: row.dataType,
       foodName: row.foodName,
       brandName: row.brand?.brandName ?? null,
       categoryName: row.category?.category.categoryName ?? null,
@@ -181,6 +275,7 @@ function toSearchResult(
 ): UsdaSearchResultDto {
   return {
     fdcId: row.fdcId,
+    dataType: row.dataType,
     foodName: row.foodName,
     brandName: row.brand?.brandName ?? null,
     categoryName: row.category?.category.categoryName ?? null,
@@ -189,4 +284,13 @@ function toSearchResult(
     householdServing: null,
     foodId,
   };
+}
+
+/** The FDC API's dataType spelling, as mapFdcFood expects it. */
+function dataTypeLabel(dataType: UsdaDataType): string {
+  return {
+    [UsdaDataType.BRANDED]: "Branded",
+    [UsdaDataType.FOUNDATION]: "Foundation",
+    [UsdaDataType.SR_LEGACY]: "SR Legacy",
+  }[dataType];
 }

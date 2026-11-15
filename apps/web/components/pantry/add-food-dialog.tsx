@@ -18,6 +18,7 @@ import {
   CircleAlert,
   Database,
   ExternalLink,
+  Landmark,
   Loader2,
   Plus,
   Search,
@@ -53,7 +54,9 @@ import {
 import {
   CategoryBadge,
   describeServing,
+  isGenericUsda,
   SourceBadge,
+  USDA_DATASET_LABEL,
 } from "../foods/food-meta";
 import { BarcodeScanner } from "./barcode-scanner";
 
@@ -479,6 +482,15 @@ function UsdaHitItem({
           <span>· FDC {hit.fdcId}</span>
         </p>
         <div className="flex flex-wrap gap-1.5">
+          {isGenericUsda(hit.dataType) ? (
+            <Badge
+              variant="success"
+              title={`USDA ${USDA_DATASET_LABEL[hit.dataType]}: a generic food, not a packaged product`}
+            >
+              <Landmark aria-hidden="true" />
+              Generic
+            </Badge>
+          ) : null}
           {hit.categoryName ? (
             <Badge title="USDA FoodData Central category">
               <Tag aria-hidden="true" />

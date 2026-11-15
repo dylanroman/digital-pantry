@@ -85,7 +85,7 @@ Open <http://localhost:3000>, create an account, and add a pantry.
 | --------- | ----------------------- | -------------------------------------------------------------------- |
 | `API_URL` | `http://localhost:4000` | Base URL of the Digital Pantry API. Read only by the Next.js server. |
 
-**For the best results, load the local USDA copy** in the API (`pnpm --filter api db:load-usda <zip>`, see the API README). Then USDA search, barcode lookup and receipt matching run against Postgres, with no USDA rate limits. Without it, search and barcode lookup use the live USDA API and need `FDC_API_KEY`, and receipts only match foods already in the database. `FDC_API_KEY` also gives imported foods their nutrition; with the copy but no key, foods are added without nutrients.
+**For the best results, load the local USDA copy** in the API: Branded, Foundation and SR Legacy (`pnpm --filter api db:load-usda <zips>`, see the API README). Foundation and SR Legacy add generic foods like "Bananas, raw", so produce, meat and eggs on receipts match too. They show a **Generic** / **USDA generic** badge and import with full nutrition without a USDA key. Search and receipt matching suggest **Foundation Foods first** whenever one matches, then SR Legacy, then branded products. Then USDA search, barcode lookup and receipt matching run against Postgres, with no USDA rate limits. Without it, search and barcode lookup use the live USDA API and need `FDC_API_KEY`, and receipts only match foods already in the database. `FDC_API_KEY` also gives imported foods their nutrition; with the copy but no key, foods are added without nutrients.
 
 Searches run when you press Enter or **Search** (not on every keystroke).
 
@@ -110,9 +110,9 @@ Tips for good receipt photos: lay the receipt flat, use even light, fill the fra
 
 ### Browser tests
 
-[`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads a 14-row sample of USDA's bulk download as its local copy.
+[`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads small samples of USDA's Branded, Foundation and SR Legacy downloads as its local copy.
 
-The suite has 20 tests covering:
+The suite has 22 tests covering:
 
 - sign-up, login, logout, and the redirect back to the page you wanted
 - API validation errors and expired sessions
@@ -124,6 +124,7 @@ The suite has 20 tests covering:
 - adding by barcode number (unknown, invalid and found barcodes)
 - receipts: pasting lines, matching, searching for a different food, skipping lines, quantities, adding, and the remembered match plus "In pantry: 2 → 3" on the next scan
 - **real OCR**: a rendered receipt image is read by Tesseract.js in the browser and matched
+- produce from a receipt ("BANANAS") matched to USDA generic foods, with serving and nutrition from the local copy, and Foundation foods first in USDA search
 - invites (accept, revoke, leave) and the not-found page
 - creating, editing and deleting custom foods, and editing your profile
 

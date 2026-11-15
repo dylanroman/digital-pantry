@@ -6,6 +6,8 @@
 export type PantryRole = "OWNER" | "MEMBER";
 export type InviteStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED";
 export type FoodSourceType = "USDA_BRANDED" | "USER_DEFINED";
+/** USDA dataset: packaged products, or generic foods (Foundation, SR Legacy). */
+export type UsdaDataType = "BRANDED" | "FOUNDATION" | "SR_LEGACY";
 
 export interface PaginationMeta {
   page: number;
@@ -92,6 +94,8 @@ export interface FoodSummary {
   foodId: string;
   sourceType: FoodSourceType;
   fdcId: number | null;
+  /** USDA dataset; null for user-defined foods. */
+  usdaDataType: UsdaDataType | null;
   foodName: string;
   brand: Brand | null;
   category: Category | null;
@@ -124,6 +128,7 @@ export interface PantryFood {
 /** A hit from the API's USDA FoodData Central search. */
 export interface UsdaSearchResult {
   fdcId: number;
+  dataType: UsdaDataType;
   foodName: string;
   brandName: string | null;
   categoryName: string | null;
@@ -142,6 +147,8 @@ export interface ReceiptCandidate {
   foodId: string | null;
   fdcId: number | null;
   sourceType: FoodSourceType;
+  /** null for user-defined foods */
+  usdaDataType: UsdaDataType | null;
   foodName: string;
   brandName: string | null;
   categoryName: string | null;

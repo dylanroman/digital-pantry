@@ -26,8 +26,19 @@ export interface FdcFood {
   brandedFoodCategory?: string | null;
   /** Other data types use an object here; search results use a string. */
   foodCategory?: string | { description?: string } | null;
-  /** Branded foods: amounts are per 100 g (or 100 ml) of the food. */
+  /** Amounts are per 100 g (or 100 ml for some branded foods). */
   foodNutrients?: FdcFoodNutrient[] | null;
+  /** Foundation / SR Legacy: household portions with their weight in grams. */
+  foodPortions?: FdcFoodPortion[] | null;
+}
+
+export interface FdcFoodPortion {
+  gramWeight?: number | null;
+  sequenceNumber?: number | null;
+  /** e.g. "Peeled" (Foundation) */
+  portionDescription?: string | null;
+  /** e.g. "medium (7\" to 7-7/8\" long)" (SR Legacy) */
+  modifier?: string | null;
 }
 
 /** One hit from `GET /foods/search`. */

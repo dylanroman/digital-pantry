@@ -27,7 +27,7 @@
     "db:reset": "prisma migrate reset --force",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "db:load-usda": "node --max-old-space-size=4096 --import tsx scripts/load-usda-branded.ts",
+    "db:load-usda": "node --max-old-space-size=4096 --import tsx scripts/load-usda.ts",
     "docs:erd": "node scripts/render-erd.mjs"
   },
   "dependencies": {

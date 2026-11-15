@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v6): source of truth for the database design.
+    %% Digital Pantry ERD (v7): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -19,6 +19,9 @@ erDiagram
     %%   per barcode) for fuzzy search, barcode lookup and receipt matching,
     %%   loaded with `pnpm db:load-usda`. ReceiptLineMatch remembers which
     %%   food a receipt line was confirmed as. Still no nullable columns.
+    %% v7: USDA Foundation and SR Legacy foods (generic foods like "Bananas,
+    %%   raw"). usda_food and fdc_product record the dataset (data_type);
+    %%   generic foods keep their nutrients per 100 g (FdcProductNutrient).
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -73,6 +76,7 @@ erDiagram
         uuid food_id PK, FK "with source_type -> Food"
         enum source_type FK "always USDA_BRANDED"
         int fdc_id UK "> 0"
+        enum data_type "BRANDED | FOUNDATION | SR_LEGACY"
         timestamp last_synced_at
     }
 
@@ -106,6 +110,19 @@ erDiagram
     FdcProduct {
         int fdc_id PK "USDA FoodData Central id"
         string food_name
+        enum data_type "BRANDED | FOUNDATION | SR_LEGACY"
+    }
+
+    FdcNutrient {
+        int nutrient_id PK "USDA nutrient id"
+        string nutrient_name
+        string unit_name
+    }
+
+    FdcProductNutrient {
+        int fdc_id PK, FK
+        int nutrient_id PK, FK
+        decimal amount "per 100 g, DECIMAL(14,4)"
     }
 
     FdcProductBrand {
@@ -180,6 +197,8 @@ erDiagram
     FdcProduct ||--o| FdcProductCategory : "has category (optional)"
     Category ||--o{ FdcProductCategory : "categorizes"
     FdcProduct ||--o| FdcProductServing : "has serving (optional)"
+    FdcProduct ||--o{ FdcProductNutrient : "has (generic foods)"
+    FdcNutrient ||--o{ FdcProductNutrient : "appears in"
     User ||--o{ ReceiptLineMatch : "confirmed"
     Food ||--o{ ReceiptLineMatch : "matched by"
     Food ||--o| ServingSize : "has (optional)"

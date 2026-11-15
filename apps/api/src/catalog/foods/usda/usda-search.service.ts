@@ -11,7 +11,13 @@ import {
 } from "./dto/usda-search.dto";
 import { FdcClient } from "./fdc.client";
 import type { FdcSearchFood, FdcSearchResult } from "./fdc.types";
-import { fdcBrandName, fdcCategoryName, fdcServing } from "./usda-food.mapper";
+import { UsdaDataType } from "../../../generated/prisma/client";
+import {
+  fdcBrandName,
+  fdcCategoryName,
+  fdcServing,
+  toUsdaDataType,
+} from "./usda-food.mapper";
 import { toUsdaHttpError } from "./usda-errors";
 
 /** Search results are cached per API instance to spare the FDC rate limit. */
@@ -92,6 +98,7 @@ export class UsdaSearchService {
       const serving = fdcServing(food.servingSize, food.servingSizeUnit);
       return {
         fdcId: food.fdcId,
+        dataType: toUsdaDataType(food.dataType) ?? UsdaDataType.BRANDED,
         foodName: food.description.trim(),
         brandName: fdcBrandName(food),
         categoryName: fdcCategoryName(food),

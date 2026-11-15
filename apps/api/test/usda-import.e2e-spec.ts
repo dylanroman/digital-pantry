@@ -56,8 +56,33 @@ describe("Adding foods by USDA fdcId (e2e)", () => {
         2346404,
         {
           fdcId: 2346404,
-          description: "Sweet potatoes",
+          description: "Sweet potatoes, orange flesh, without skin, raw",
           dataType: "Foundation",
+          foodCategory: { description: "Vegetables and Vegetable Products" },
+          foodPortions: [
+            {
+              sequenceNumber: 1,
+              portionDescription: "cup, cubes",
+              gramWeight: 133,
+            },
+            {
+              sequenceNumber: 2,
+              portionDescription: "medium",
+              gramWeight: 130,
+            },
+          ],
+          foodNutrients: [
+            { amount: 77, nutrient: { name: "Energy", unitName: "kcal" } },
+            { amount: 1.58, nutrient: { name: "Protein", unitName: "g" } },
+          ],
+        },
+      ],
+      [
+        9999901,
+        {
+          fdcId: 9999901,
+          description: "Sweet potato, NFS",
+          dataType: "Survey (FNDDS)",
         },
       ],
     ]);
@@ -145,11 +170,36 @@ describe("Adding foods by USDA fdcId (e2e)", () => {
     expect(await ctx.prisma.pantryFood.count()).toBe(0);
   });
 
-  it("returns 422 for USDA foods that aren't branded foods", async () => {
-    const res = await addByFdc(2346404).expect(422);
+  it("imports Foundation foods with a household serving and per-serving nutrients", async () => {
+    const res = await addByFdc(2346404).expect(201);
+    expect(res.body.data.food).toMatchObject({
+      fdcId: 2346404,
+      usdaDataType: "FOUNDATION",
+      foodName: "Sweet potatoes, orange flesh, without skin, raw",
+      brand: null,
+      category: { categoryName: "Vegetables and Vegetable Products" },
+      servingSize: "130.000",
+      servingSizeUnit: { unitName: "g" },
+    });
+    const detail = await ctx
+      .http()
+      .get(`/foods/${res.body.data.foodId as string}`)
+      .set(user.auth)
+      .expect(200);
+    const amounts = Object.fromEntries(
+      (
+        detail.body.data.nutrients as { nutrientName: string; amount: string }[]
+      ).map((n) => [n.nutrientName, n.amount]),
+    );
+    // 77 kcal and 1.58 g per 100 g -> per 130 g serving.
+    expect(amounts).toEqual({ Energy: "100.1000", Protein: "2.0540" });
+  });
+
+  it("returns 422 for USDA datasets other than Branded, Foundation and SR Legacy", async () => {
+    const res = await addByFdc(9999901).expect(422);
     expect(res.body.error).toMatchObject({
       code: "UNSUPPORTED_USDA_FOOD",
-      message: expect.stringMatching(/Foundation/),
+      message: expect.stringMatching(/Survey \(FNDDS\)/),
     });
   });
 
