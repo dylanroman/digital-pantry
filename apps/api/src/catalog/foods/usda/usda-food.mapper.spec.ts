@@ -12,6 +12,16 @@ describe("mapFdcFood", () => {
   const nutrient = (name: string) =>
     mapped.nutrients.find((n) => n.nutrientName === name);
 
+  it("keeps the barcode as a 14-digit GTIN", () => {
+    expect(mapped.gtin).toBe("00016000275287");
+    expect(
+      mapFdcFood({ fdcId: 1, description: "X", gtinUpc: "16000275287" }).gtin,
+    ).toBe("00016000275287");
+    expect(
+      mapFdcFood({ fdcId: 1, description: "X", gtinUpc: "" }).gtin,
+    ).toBeNull();
+  });
+
   it("maps name, brand, category, and serving size", () => {
     expect(mapped).toMatchObject({
       categoryName: "Processed Cereal Products",
@@ -58,6 +68,7 @@ describe("mapFdcFood", () => {
       fdcId: 1,
       dataType: "BRANDED",
       foodName: "WHOLE MILK",
+      gtin: null,
       brandName: "Acme Dairy",
       categoryName: null,
       serving: { amount: "240.000", unitName: "ml" },
@@ -178,6 +189,7 @@ describe("normalizeUnitName", () => {
         fdcId: 173944,
         dataType: "SR_LEGACY",
         foodName: "Bananas, raw",
+        gtin: null,
         brandName: null,
         categoryName: "Fruits and Fruit Juices",
         serving: { amount: "118.000", unitName: "g" },

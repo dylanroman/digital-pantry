@@ -53,6 +53,7 @@ describe("User-defined foods (e2e)", () => {
         usdaDataType: null,
         foodName: "Leftover Chili",
         brand: null,
+        barcode: null,
         category: null,
         servingSize: null,
         servingSizeUnit: null,

@@ -308,6 +308,24 @@ export async function lookupBarcode(
   );
 }
 
+/** Pantry items with this barcode (usually one), e.g. to use or remove. */
+export async function findPantryFoodsByBarcode(
+  pantryId: string,
+  code: string,
+): Promise<ActionResult<PantryFood[]>> {
+  const digits = code.replace(/\D/g, "");
+  if (digits.length < 6 || digits.length > 14) {
+    return fail("A barcode number has 6 to 14 digits.", {
+      code: "Enter the 6-14 digits under the barcode.",
+    });
+  }
+  return runAction(() =>
+    callApi<PantryFood[]>(
+      `${pantryPath(pantryId)}/foods/barcode/${seg(digits)}`,
+    ),
+  );
+}
+
 export interface ReceiptLineInput {
   text: string;
   /** A UPC printed on the line, if any. */

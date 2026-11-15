@@ -55,6 +55,14 @@ export class FoodSummaryDto {
   brand: BrandDto | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: "00016000275263",
+    description: "Barcode as a 14-digit GTIN (branded USDA foods), or null",
+  })
+  barcode: string | null;
+
+  @ApiProperty({
     type: CategoryDto,
     nullable: true,
     description: "USDA FoodData Central branded-food category, or null",
@@ -132,6 +140,7 @@ export const FOOD_SUMMARY_INCLUDE = {
   userFood: true,
   foodBrand: { include: { brand: true } },
   foodCategory: { include: { category: true } },
+  barcode: true,
   servingSize: { include: { unit: true } },
 } as const;
 
@@ -156,6 +165,7 @@ export type FoodSummaryRow = {
   userFood: { createdBy: string } | null;
   foodBrand: { brand: BrandRow } | null;
   foodCategory: { category: CategoryRow } | null;
+  barcode: { gtin: string } | null;
   /** Row from the serving_size table (at most one per food). */
   servingSize: { amount: DecimalLike; unit: UnitRow } | null;
 };
@@ -174,6 +184,7 @@ export const toFoodSummaryDto = (food: FoodSummaryRow): FoodSummaryDto => ({
   usdaDataType: food.usdaFood?.dataType ?? null,
   foodName: food.foodName,
   brand: food.foodBrand ? toBrandDto(food.foodBrand.brand) : null,
+  barcode: food.barcode?.gtin ?? null,
   category: food.foodCategory
     ? toCategoryDto(food.foodCategory.category)
     : null,

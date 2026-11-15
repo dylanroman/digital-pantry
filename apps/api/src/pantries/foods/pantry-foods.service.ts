@@ -11,6 +11,7 @@ import {
 } from "../../catalog/foods/dto/food.dto";
 import { visibleFoodWhere } from "../../catalog/foods/food-access";
 import { UsdaFoodsService } from "../../catalog/foods/usda/usda-foods.service";
+import { barcodeCandidates } from "../../catalog/products/gtin";
 import { validationError } from "../../common/validation/validation-exception.factory";
 import { Paginated, toSkipTake } from "../../common/dto/pagination.dto";
 import {
@@ -116,6 +117,41 @@ export class PantryFoodsService {
     });
     if (!row) throw new NotFoundException(NOT_IN_PANTRY);
     return toPantryFoodDto(row);
+  }
+
+  /**
+   * Pantry items with this barcode (usually one), e.g. to use up or remove
+   * a package you scanned. A food matches by its stored barcode, or because
+   * it's the USDA product with that barcode in the local copy.
+   */
+  async findByBarcode(
+    userId: string,
+    pantryId: string,
+    code: string,
+  ): Promise<PantryFoodDto[]> {
+    await this.access.requireMember(pantryId, userId);
+    const gtins = barcodeCandidates(code);
+    if (gtins.length === 0) return [];
+    const products = await this.prisma.fdcProductGtin.findMany({
+      where: { gtin: { in: gtins } },
+      select: { fdcId: true },
+    });
+    const rows = await this.prisma.pantryFood.findMany({
+      where: {
+        pantryId,
+        food: {
+          OR: [
+            { barcode: { gtin: { in: gtins } } },
+            ...(products.length
+              ? [{ usdaFood: { fdcId: { in: products.map((p) => p.fdcId) } } }]
+              : []),
+          ],
+        },
+      },
+      include: INCLUDE_FOOD,
+      orderBy: [{ food: { foodName: "asc" } }, { foodId: "asc" }],
+    });
+    return rows.map(toPantryFoodDto);
   }
 
   /** (pantry_id, food_id) is the primary key, so a food can only be added once. */

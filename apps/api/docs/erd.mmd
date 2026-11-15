@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v7): source of truth for the database design.
+    %% Digital Pantry ERD (v8): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -22,6 +22,8 @@ erDiagram
     %% v7: USDA Foundation and SR Legacy foods (generic foods like "Bananas,
     %%   raw"). usda_food and fdc_product record the dataset (data_type);
     %%   generic foods keep their nutrients per 100 g (FdcProductNutrient).
+    %% v8: FoodBarcode, a food's optional barcode, set when a branded USDA
+    %%   food is imported, so scanning a package finds it in a pantry.
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -95,6 +97,11 @@ erDiagram
         uuid food_id PK, FK "one serving size per food"
         decimal amount "DECIMAL(10,3), > 0"
         uuid unit_id FK
+    }
+
+    FoodBarcode {
+        uuid food_id PK, FK "one barcode per food"
+        string gtin "14-digit barcode, indexed"
     }
 
     FoodCategory {
@@ -191,6 +198,7 @@ erDiagram
     Brand ||--o{ FoodBrand : "brands"
     PantryFood ||--o| PantryFoodNote : "has note (optional)"
     Food ||--o| FoodCategory : "has category (optional)"
+    Food ||--o| FoodBarcode : "has barcode (optional)"
     Category ||--o{ FoodCategory : "categorizes"
     FdcProduct ||--o| FdcProductBrand : "has brand (optional)"
     FdcProduct ||--o| FdcProductGtin : "has barcode (optional)"

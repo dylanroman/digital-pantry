@@ -96,6 +96,8 @@ export interface FoodSummary {
   fdcId: number | null;
   /** USDA dataset; null for user-defined foods. */
   usdaDataType: UsdaDataType | null;
+  /** 14-digit GTIN for branded USDA foods, else null. */
+  barcode: string | null;
   foodName: string;
   brand: Brand | null;
   category: Category | null;

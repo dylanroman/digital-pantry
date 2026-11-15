@@ -1,5 +1,6 @@
 import { Prisma, UsdaDataType } from "../../../generated/prisma/client";
 import { normalizeCategoryName } from "../../categories/category-name";
+import { toGtin14 } from "../../products/gtin";
 
 /** Everything needed to write one USDA food into our tables. */
 export interface UsdaFoodImport {
@@ -8,6 +9,8 @@ export interface UsdaFoodImport {
   dataType: UsdaDataType;
   foodName: string;
   brandName: string | null;
+  /** Barcode as a 14-digit GTIN (branded foods), if known. */
+  gtin: string | null;
   /** Normalized USDA branded-food category, if any. */
   categoryName: string | null;
   /** Serving size (DECIMAL(10,3) string) and our unit name, if usable. */
@@ -119,6 +122,7 @@ export function mapFdcFood(fdc: {
   brandName?: string | null;
   brandOwner?: string | null;
   brandedFoodCategory?: string | null;
+  gtinUpc?: string | null;
   foodCategory?: string | { description?: string } | null;
   servingSize?: number | null;
   servingSizeUnit?: string | null;
@@ -184,6 +188,7 @@ export function mapFdcFood(fdc: {
     fdcId: fdc.fdcId,
     dataType,
     foodName: fdc.description.trim(),
+    gtin: !generic && fdc.gtinUpc ? toGtin14(fdc.gtinUpc) : null,
     brandName,
     categoryName: fdcCategoryName(fdc),
     serving,

@@ -21,6 +21,7 @@ import {
 import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Paginated } from "../../common/dto/pagination.dto";
+import { BarcodePipe } from "../../catalog/foods/usda/barcode.pipe";
 import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe";
 import {
   ApiEnvelopeResponse,
@@ -59,6 +60,21 @@ export class PantryFoodsController {
     @Query() query: ListPantryFoodsQueryDto,
   ): Promise<Paginated<PantryFoodDto>> {
     return this.foods.list(user.userId, pantryId, query);
+  }
+
+  @Get("barcode/:code")
+  @ApiOperation({
+    summary:
+      "Find pantry items by a package's barcode (UPC-A, UPC-E, EAN-8, EAN-13 or GTIN-14), e.g. to use one up or remove it. Any member.",
+  })
+  @ApiParam({ name: "code", example: "016000275263" })
+  @ApiEnvelopeResponse(PantryFoodDto, { isArray: true })
+  findByBarcode(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Param("code", BarcodePipe) code: string,
+  ): Promise<PantryFoodDto[]> {
+    return this.foods.findByBarcode(user.userId, pantryId, code);
   }
 
   @Post("bulk")

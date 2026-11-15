@@ -18,6 +18,8 @@ export interface FdcFood {
   dataType: string;
   brandName?: string | null;
   brandOwner?: string | null;
+  /** Branded foods: barcode (UPC/EAN/GTIN), with inconsistent padding. */
+  gtinUpc?: string | null;
   /** Branded foods: serving size in `servingSizeUnit` (e.g. 20 GRM). */
   servingSize?: number | null;
   /** "GRM"/"g" for grams, "MLT"/"ml" for millilitres, ... */

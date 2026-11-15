@@ -12,6 +12,7 @@ import { barcodeCandidates, type BarcodeCandidateOptions } from "./gtin";
 
 const PRODUCT_INCLUDE = {
   brand: true,
+  gtin: true,
   category: { include: { category: true } },
   serving: true,
 } as const;
@@ -235,6 +236,7 @@ export class FdcProductsService {
       fdcId: row.fdcId,
       dataType: row.dataType,
       foodName: row.foodName,
+      gtin: row.gtin?.gtin ?? null,
       brandName: row.brand?.brandName ?? null,
       categoryName: row.category?.category.categoryName ?? null,
       serving: row.serving

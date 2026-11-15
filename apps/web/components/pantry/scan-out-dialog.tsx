@@ -1,0 +1,229 @@
+"use client";
+
+import { Alert } from "@repo/ui/alert";
+import { Button } from "@repo/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@repo/ui/dialog";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Loader2,
+  Minus,
+  ScanBarcode,
+  Trash2,
+} from "lucide-react";
+import { useState, useTransition } from "react";
+
+import { useAction } from "@/hooks/use-action";
+import {
+  consumePantryFood,
+  findPantryFoodsByBarcode,
+  removePantryFood,
+} from "@/lib/actions/pantries";
+import type { PantryFood } from "@/lib/api/types";
+import { compareQuantity, formatQuantity } from "@/lib/decimal";
+
+import { BarcodeScanner } from "./barcode-scanner";
+
+type ScanOutDialogProps = {
+  pantryId: string;
+  pantryName: string;
+};
+
+/** What happened to a scanned item in this dialog. */
+type Outcome = { kind: "used"; left: string } | { kind: "removed" };
+
+/**
+ * Scan a package you're using up or throwing away: find it in the pantry by
+ * its barcode, then use one or remove it. Stays open for the next scan.
+ */
+export function ScanOutDialog({ pantryId, pantryName }: ScanOutDialogProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <ScanBarcode aria-hidden="true" />
+          Scan to remove
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Scan to use or remove</DialogTitle>
+          <DialogDescription>
+            Scan the barcode of something you&apos;re using up or throwing away
+            to update {pantryName}.
+          </DialogDescription>
+        </DialogHeader>
+        {open ? <ScanOut pantryId={pantryId} pantryName={pantryName} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ScanOut({ pantryId, pantryName }: ScanOutDialogProps) {
+  const [code, setCode] = useState<string | null>(null);
+  const [items, setItems] = useState<PantryFood[]>([]);
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [error, setError] = useState<string>();
+  const [looking, startLookup] = useTransition();
+  const [busyId, setBusyId] = useState<string>();
+  const { pending, run } = useAction();
+
+  function lookup(scanned: string) {
+    setError(undefined);
+    startLookup(async () => {
+      const result = await findPantryFoodsByBarcode(pantryId, scanned);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setCode(scanned);
+      setItems(result.data);
+      setOutcomes({});
+    });
+  }
+
+  function consumeOne(item: PantryFood) {
+    const name = item.food.foodName;
+    setBusyId(item.foodId);
+    // Less than one left (or none): use what's there, which removes it.
+    const amount =
+      compareQuantity(item.quantity, "1") < 0 ? item.quantity : "1";
+    if (compareQuantity(amount, "0") <= 0) {
+      remove(item);
+      return;
+    }
+    run(() => consumePantryFood(pantryId, item.foodId, amount), {
+      success: (result) =>
+        result.removed
+          ? `Used the last of ${name}. It's been removed from ${pantryName}.`
+          : `Used 1 ${name}. ${formatQuantity(result.quantity)} left.`,
+      onSuccess: (result) => {
+        setOutcomes((current) => ({
+          ...current,
+          [item.foodId]: result.removed
+            ? { kind: "removed" }
+            : { kind: "used", left: result.quantity },
+        }));
+        setItems((current) =>
+          current.map((row) =>
+            row.foodId === item.foodId
+              ? { ...row, quantity: result.quantity }
+              : row,
+          ),
+        );
+      },
+    });
+  }
+
+  function remove(item: PantryFood) {
+    setBusyId(item.foodId);
+    run(() => removePantryFood(pantryId, item.foodId), {
+      success: `Removed ${item.food.foodName} from ${pantryName}`,
+      onSuccess: () =>
+        setOutcomes((current) => ({
+          ...current,
+          [item.foodId]: { kind: "removed" },
+        })),
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <BarcodeScanner onCode={lookup} busy={looking || pending} />
+
+      {error ? (
+        <Alert variant="error">
+          <CircleAlert aria-hidden="true" />
+          <p>{error}</p>
+        </Alert>
+      ) : null}
+
+      <div aria-live="polite" aria-busy={looking}>
+        {looking ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Looking for it in {pantryName}…
+          </p>
+        ) : code === null ? null : items.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
+            Nothing in {pantryName} has barcode {code}. It may have been added
+            by name or as a custom food; find it on the pantry page instead.
+          </p>
+        ) : (
+          <ul
+            aria-label="Scanned items"
+            className="divide-y divide-border rounded-md border border-border"
+          >
+            {items.map((item) => {
+              const outcome = outcomes[item.foodId];
+              const name = item.food.foodName;
+              const removed = outcome?.kind === "removed";
+              const busy = pending && busyId === item.foodId;
+              return (
+                <li
+                  key={item.foodId}
+                  className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium break-words">{name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {item.food.brand ? `${item.food.brand.brandName} · ` : ""}
+                      {removed ? (
+                        <span className="inline-flex items-center gap-1 text-primary">
+                          <CheckCircle2 className="size-4" aria-hidden="true" />
+                          Removed from the pantry
+                        </span>
+                      ) : (
+                        `In pantry: ${formatQuantity(item.quantity)}`
+                      )}
+                    </p>
+                  </div>
+                  {removed ? null : (
+                    <div className="flex shrink-0 gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => consumeOne(item)}
+                        disabled={pending}
+                        aria-label={`Use 1 ${name}`}
+                      >
+                        {busy ? (
+                          <Loader2
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Minus aria-hidden="true" />
+                        )}
+                        Use 1
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+                        onClick={() => remove(item)}
+                        disabled={pending}
+                        aria-label={`Remove ${name} from the pantry`}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Remove all
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

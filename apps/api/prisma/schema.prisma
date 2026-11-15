@@ -169,6 +169,7 @@ model Food {
   userFood     UserFood?
   foodBrand    FoodBrand?
   foodCategory FoodCategory?
+  barcode      FoodBarcode?
   servingSize  ServingSize?
   pantries     PantryFood[]
   nutrients    FoodNutrient[]
@@ -249,6 +250,20 @@ model Category {
   fdcProducts    FdcProductCategory[]
 
   @@map("category")
+}
+
+/// FoodBarcode: the optional barcode of a Food (at most one per food), as a
+/// 14-digit GTIN. Set when a branded USDA food is imported, so scanning a
+/// package finds it in a pantry. Not unique: two USDA versions of a product
+/// can both be imported.
+model FoodBarcode {
+  foodId String @id @map("food_id") @db.Uuid
+  gtin   String @map("gtin")
+
+  food Food @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([gtin])
+  @@map("food_barcode")
 }
 
 /// FoodCategory: the optional category of a Food (at most one per food).

@@ -54,6 +54,7 @@ describe("Pantry foods (e2e)", () => {
           usdaDataType: "BRANDED",
           foodName: "Rolled Oats",
           brand: BRANDS.sunrise,
+          barcode: null,
           category: { categoryId: expect.any(String), categoryName: "Cereal" },
           servingSize: "40.000",
           servingSizeUnit: {

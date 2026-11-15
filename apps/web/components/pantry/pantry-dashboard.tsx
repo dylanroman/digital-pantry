@@ -39,6 +39,7 @@ import {
 import { FoodDetailsDialog } from "../foods/food-details-dialog";
 import type { FoodLookups } from "../foods/food-fields";
 import { AddFoodDialog } from "./add-food-dialog";
+import { ScanOutDialog } from "./scan-out-dialog";
 import { MembersPanel } from "./members-panel";
 import { PantryFoodCard } from "./pantry-food-card";
 import { PantrySettings } from "./pantry-settings";
@@ -214,6 +215,10 @@ export function PantryDashboard({
             {pantry.role === "OWNER" ? (
               <PantrySettings pantry={pantry} />
             ) : null}
+            <ScanOutDialog
+              pantryId={pantry.pantryId}
+              pantryName={pantry.pantryName}
+            />
             <Button variant="outline" asChild>
               <Link href={`/pantries/${pantry.pantryId}/receipt`}>
                 <ReceiptText aria-hidden="true" />

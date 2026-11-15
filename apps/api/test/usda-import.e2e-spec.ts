@@ -170,6 +170,11 @@ describe("Adding foods by USDA fdcId (e2e)", () => {
     expect(await ctx.prisma.pantryFood.count()).toBe(0);
   });
 
+  it("saves the barcode of an imported branded food", async () => {
+    const res = await addByFdc(cheerios.fdcId).expect(201);
+    expect(res.body.data.food.barcode).toBe("00016000275287");
+  });
+
   it("imports Foundation foods with a household serving and per-serving nutrients", async () => {
     const res = await addByFdc(2346404).expect(201);
     expect(res.body.data.food).toMatchObject({

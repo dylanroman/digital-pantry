@@ -138,6 +138,7 @@ export class UsdaFoodsService {
           },
         },
         foodBrand: brandId ? { create: { brandId } } : undefined,
+        barcode: plan.gtin ? { create: { gtin: plan.gtin } } : undefined,
         foodCategory: categoryId ? { create: { categoryId } } : undefined,
         servingSize:
           plan.serving && servingUnitId

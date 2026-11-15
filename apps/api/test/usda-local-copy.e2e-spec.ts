@@ -535,6 +535,88 @@ describe("Local USDA copy, barcodes and receipts (e2e)", () => {
     });
   });
 
+  describe("GET /pantries/:pantryId/foods/barcode/:code", () => {
+    const findByBarcode = (
+      as: RegisteredUser,
+      pantryId: string,
+      code: string,
+    ) =>
+      ctx
+        .http()
+        .get(`/pantries/${pantryId}/foods/barcode/${code}`)
+        .set(as.auth);
+    const names = (res: { body: unknown }) =>
+      (res.body as { data: { food: { foodName: string } }[] }).data.map(
+        (row) => row.food.foodName,
+      );
+
+    it("finds the pantry item for a scanned package, in any barcode form", async () => {
+      const pantryId = await createPantry(ctx, user);
+      const added = await ctx
+        .http()
+        .post(`/pantries/${pantryId}/foods`)
+        .set(user.auth)
+        .send({ fdcId: 7000001, quantity: "2" })
+        .expect(201);
+      expect(
+        (added.body as { data: { food: { barcode: string } } }).data.food
+          .barcode,
+      ).toBe("00016000275263");
+
+      for (const code of ["016000275263", "0016000275263", "00016000275263"]) {
+        const res = await findByBarcode(user, pantryId, code).expect(200);
+        expect(names(res)).toEqual(["Cheerios Cereal"]);
+        expect(
+          (res.body as { data: { quantity: string }[] }).data[0].quantity,
+        ).toBe("2.000");
+      }
+    });
+
+    it("also matches through the local copy when a food has no stored barcode", async () => {
+      const pantryId = await createPantry(ctx, user);
+      const added = await ctx
+        .http()
+        .post(`/pantries/${pantryId}/foods`)
+        .set(user.auth)
+        .send({ fdcId: 7000002, quantity: "1" })
+        .expect(201);
+      await ctx.prisma.foodBarcode.deleteMany({
+        where: {
+          foodId: (added.body as { data: { foodId: string } }).data.foodId,
+        },
+      });
+      const res = await findByBarcode(user, pantryId, "016000124790").expect(
+        200,
+      );
+      expect(names(res)).toEqual(["Honey Nut Cheerios"]);
+    });
+
+    it("returns nothing for other barcodes and other pantries", async () => {
+      const pantryId = await createPantry(ctx, user);
+      const other = await createPantry(ctx, user, "Other");
+      await ctx
+        .http()
+        .post(`/pantries/${other}/foods`)
+        .set(user.auth)
+        .send({ fdcId: 7000001, quantity: "1" })
+        .expect(201);
+      expect(
+        names(await findByBarcode(user, pantryId, "016000275263").expect(200)),
+      ).toEqual([]);
+      expect(
+        names(await findByBarcode(user, other, "012345678905").expect(200)),
+      ).toEqual([]);
+    });
+
+    it("checks access and the code", async () => {
+      const pantryId = await createPantry(ctx, user);
+      const stranger = await registerUser(ctx);
+      await findByBarcode(stranger, pantryId, "016000275263").expect(404);
+      await findByBarcode(user, pantryId, "abc").expect(400);
+      await findByBarcode(user, pantryId, "12345").expect(400);
+    });
+  });
+
   describe("POST /pantries/:pantryId/foods/bulk", () => {
     it("adds foods, imports fdcIds, sums repeats and adds to existing quantities", async () => {
       const pantryId = await createPantry(ctx, user);

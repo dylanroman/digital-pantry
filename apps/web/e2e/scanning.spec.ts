@@ -251,3 +251,58 @@ test("USDA search shows Foundation foods first for produce", async ({
     "Generic",
   );
 });
+
+test("scan a package to use one, then to remove it", async ({
+  page,
+  user: _user,
+}) => {
+  await createPantryViaUi(page, "Snack Shelf");
+  // Add 2 boxes by barcode.
+  await page.getByRole("button", { name: "Add food" }).first().click();
+  const add = page.getByRole("dialog");
+  await add.getByRole("tab", { name: "Barcode" }).click();
+  await add
+    .getByRole("textbox", { name: "Barcode number" })
+    .fill("016000124790");
+  await add.getByRole("button", { name: "Look up" }).click();
+  await add.getByRole("textbox", { name: "Quantity" }).fill("2");
+  await add.getByRole("button", { name: "Add Honey Nut Cheerios" }).click();
+  await expect(add).toBeHidden();
+  const card = page.getByRole("article", { name: "Honey Nut Cheerios" });
+  await expect(
+    card.getByRole("button", { name: /^Quantity 2\./ }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Scan to remove" }).click();
+  const dialog = page.getByRole("dialog", { name: "Scan to use or remove" });
+  const scan = async (code: string) => {
+    await dialog.getByRole("textbox", { name: "Barcode number" }).fill(code);
+    await dialog.getByRole("button", { name: "Look up" }).click();
+  };
+
+  // Not in this pantry.
+  await scan("012345678905");
+  await expect(
+    dialog.getByText(/Nothing in Snack Shelf has barcode/),
+  ).toBeVisible();
+
+  // Use one box.
+  await scan("016000124790");
+  const scanned = dialog.getByRole("list", { name: "Scanned items" });
+  await expect(scanned.getByText("In pantry: 2")).toBeVisible();
+  await scanned
+    .getByRole("button", { name: "Use 1 Honey Nut Cheerios" })
+    .click();
+  await expect(scanned.getByText("In pantry: 1")).toBeVisible();
+
+  // Scan it again and remove it.
+  await scan("16000124790"); // without the leading zero
+  await expect(scanned.getByText("In pantry: 1")).toBeVisible();
+  await scanned
+    .getByRole("button", { name: "Remove Honey Nut Cheerios from the pantry" })
+    .click();
+  await expect(scanned.getByText("Removed from the pantry")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+});
