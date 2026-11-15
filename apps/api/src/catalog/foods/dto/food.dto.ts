@@ -8,6 +8,9 @@ import { FoodSourceType } from "../../../generated/prisma/client";
 import {
   BrandDto,
   type BrandRow,
+  CategoryDto,
+  type CategoryRow,
+  toCategoryDto,
   NUTRIENT_AMOUNT_SCALE,
   SERVING_SIZE_SCALE,
   toBrandDto,
@@ -41,6 +44,13 @@ export class FoodSummaryDto {
 
   @ApiProperty({ type: BrandDto, nullable: true })
   brand: BrandDto | null;
+
+  @ApiProperty({
+    type: CategoryDto,
+    nullable: true,
+    description: "USDA FoodData Central branded-food category, or null",
+  })
+  category: CategoryDto | null;
 
   @ApiProperty({
     type: String,
@@ -112,6 +122,7 @@ export const FOOD_SUMMARY_INCLUDE = {
   usdaFood: true,
   userFood: true,
   foodBrand: { include: { brand: true } },
+  foodCategory: { include: { category: true } },
   servingSize: { include: { unit: true } },
 } as const;
 
@@ -131,6 +142,7 @@ export type FoodSummaryRow = {
   usdaFood: { fdcId: number; lastSyncedAt: Date } | null;
   userFood: { createdBy: string } | null;
   foodBrand: { brand: BrandRow } | null;
+  foodCategory: { category: CategoryRow } | null;
   /** Row from the serving_size table (at most one per food). */
   servingSize: { amount: DecimalLike; unit: UnitRow } | null;
 };
@@ -148,6 +160,9 @@ export const toFoodSummaryDto = (food: FoodSummaryRow): FoodSummaryDto => ({
   fdcId: food.usdaFood?.fdcId ?? null,
   foodName: food.foodName,
   brand: food.foodBrand ? toBrandDto(food.foodBrand.brand) : null,
+  category: food.foodCategory
+    ? toCategoryDto(food.foodCategory.category)
+    : null,
   servingSize: food.servingSize
     ? decimalToString(food.servingSize.amount, SERVING_SIZE_SCALE)
     : null,

@@ -118,9 +118,24 @@ model PantryFood {
   // and their own foods in one statement.
   food   Food   @relation(fields: [foodId], references: [foodId], onDelete: NoAction, onUpdate: Cascade)
 
+  note PantryFoodNote?
+
   @@id([pantryId, foodId])
   @@index([foodId])
   @@map("pantry_food")
+}
+
+/// PantryFoodNote: an optional note on a pantry item (at most one per item).
+/// 1-500 characters, enforced by a CHECK constraint in the migration.
+model PantryFoodNote {
+  pantryId String @map("pantry_id") @db.Uuid
+  foodId   String @map("food_id") @db.Uuid
+  note     String @map("note")
+
+  pantryFood PantryFood @relation(fields: [pantryId, foodId], references: [pantryId, foodId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([pantryId, foodId])
+  @@map("pantry_food_note")
 }
 
 /// Food (supertype): every food, USDA or user-defined. No nullable columns:
@@ -138,12 +153,13 @@ model Food {
   sourceType FoodSourceType @map("source_type")
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  usdaFood    UsdaFood?
-  userFood    UserFood?
-  foodBrand   FoodBrand?
-  servingSize ServingSize?
-  pantries    PantryFood[]
-  nutrients   FoodNutrient[]
+  usdaFood     UsdaFood?
+  userFood     UserFood?
+  foodBrand    FoodBrand?
+  foodCategory FoodCategory?
+  servingSize  ServingSize?
+  pantries     PantryFood[]
+  nutrients    FoodNutrient[]
 
   @@unique([foodId, sourceType])
   @@index([foodName])
@@ -204,6 +220,30 @@ model ServingSize {
 
   @@index([unitId])
   @@map("serving_size")
+}
+
+/// Category: a USDA FoodData Central branded-food category. The list is
+/// loaded from USDA data (prisma/data/usda-branded-food-categories.json);
+/// imports may add other USDA categories. Users can't create categories.
+model Category {
+  categoryId   String @id @default(dbgenerated("gen_random_uuid()")) @map("category_id") @db.Uuid
+  categoryName String @unique @map("category_name")
+
+  foodCategories FoodCategory[]
+
+  @@map("category")
+}
+
+/// FoodCategory: the optional category of a Food (at most one per food).
+model FoodCategory {
+  foodId     String @id @map("food_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+
+  food     Food     @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+  category Category @relation(fields: [categoryId], references: [categoryId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([categoryId])
+  @@map("food_category")
 }
 
 /// Brand: a brand has many foods (through FoodBrand).

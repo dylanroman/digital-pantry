@@ -1,5 +1,5 @@
 import { Badge } from "@repo/ui/badge";
-import { Landmark, PenLine } from "lucide-react";
+import { Landmark, PenLine, Tag } from "lucide-react";
 
 import type { FoodSummary } from "@/lib/api/types";
 import { formatQuantity } from "@/lib/decimal";
@@ -31,4 +31,19 @@ export function describeServing(
 ) {
   if (!food.servingSize || !food.servingSizeUnit) return null;
   return `${formatQuantity(food.servingSize)} ${food.servingSizeUnit.unitName}`;
+}
+
+/** The food's USDA category, if it has one. */
+export function CategoryBadge({
+  food,
+}: {
+  food: Pick<FoodSummary, "category">;
+}) {
+  if (!food.category) return null;
+  return (
+    <Badge title="USDA FoodData Central category">
+      <Tag aria-hidden="true" />
+      {food.category.categoryName}
+    </Badge>
+  );
 }

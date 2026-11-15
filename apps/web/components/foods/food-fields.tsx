@@ -9,18 +9,27 @@ import { Plus, X } from "lucide-react";
 import { FormField } from "@/components/form-field";
 import type { FieldErrors } from "@/lib/action-result";
 import type { FoodInput } from "@/lib/actions/foods";
-import type { Brand, FoodDetail, Nutrient, Unit } from "@/lib/api/types";
+import type {
+  Brand,
+  Category,
+  FoodDetail,
+  Nutrient,
+  Unit,
+} from "@/lib/api/types";
 import { formatQuantity } from "@/lib/decimal";
 
 export interface FoodLookups {
   units: Unit[];
   brands: Brand[];
   nutrients: Nutrient[];
+  /** USDA FoodData Central branded-food categories. */
+  categories: Category[];
 }
 
 export interface FoodFormValues {
   foodName: string;
   brandId: string;
+  categoryId: string;
   servingSize: string;
   servingSizeUnitId: string;
   nutrients: { key: number; nutrientId: string; amount: string }[];
@@ -29,6 +38,7 @@ export interface FoodFormValues {
 export const EMPTY_FOOD: FoodFormValues = {
   foodName: "",
   brandId: "",
+  categoryId: "",
   servingSize: "",
   servingSizeUnitId: "",
   nutrients: [],
@@ -38,6 +48,7 @@ export function foodToFormValues(food: FoodDetail): FoodFormValues {
   return {
     foodName: food.foodName,
     brandId: food.brand?.brandId ?? "",
+    categoryId: food.category?.categoryId ?? "",
     servingSize: food.servingSize ? formatQuantity(food.servingSize) : "",
     servingSizeUnitId: food.servingSizeUnit?.unitId ?? "",
     nutrients: food.nutrients.map((n, i) => ({
@@ -53,6 +64,7 @@ export function formValuesToInput(values: FoodFormValues): FoodInput {
   return {
     foodName: values.foodName,
     brandId: values.brandId || null,
+    categoryId: values.categoryId || null,
     servingSize: values.servingSize.trim() || null,
     servingSizeUnitId: values.servingSizeUnitId || null,
     nutrients: values.nutrients
@@ -97,6 +109,26 @@ export function FoodFields({
           maxLength={200}
           required
         />
+      </FormField>
+
+      <FormField
+        id={`${idPrefix}-category`}
+        label="Category"
+        optional
+        hint="Categories come from the USDA FoodData Central database."
+        error={errors?.categoryId}
+      >
+        <NativeSelect
+          value={values.categoryId}
+          onChange={(e) => set("categoryId", e.target.value)}
+        >
+          <option value="">No category</option>
+          {lookups.categories.map((c) => (
+            <option key={c.categoryId} value={c.categoryId}>
+              {c.categoryName}
+            </option>
+          ))}
+        </NativeSelect>
       </FormField>
 
       <FormField

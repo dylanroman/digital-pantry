@@ -196,6 +196,48 @@ describe("Adding foods by USDA fdcId (e2e)", () => {
     expect(fdc.calls).toEqual([]);
   });
 
+  it("records the food's USDA category, reusing the stored category", async () => {
+    const res = await addByFdc(cheerios.fdcId).expect(201);
+    expect(res.body.data.food.category).toEqual({
+      categoryId: expect.any(String),
+      categoryName: "Processed Cereal Products",
+    });
+    expect(
+      await ctx.prisma.category.count({
+        where: {
+          categoryName: {
+            equals: "Processed Cereal Products",
+            mode: "insensitive",
+          },
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it("adds a rarely used USDA category that isn't preloaded, normalized", async () => {
+    fdc.foods.set(5555, {
+      fdcId: 5555,
+      description: "Rare Thing",
+      dataType: "Branded",
+      brandedFoodCategory: "Fish  Smoked/Cured",
+    });
+    const res = await addByFdc(5555).expect(201);
+    expect(res.body.data.food.category.categoryName).toBe(
+      "Fish - Smoked/Cured",
+    );
+  });
+
+  it("imports without a category when USDA's value isn't a usable name", async () => {
+    fdc.foods.set(5556, {
+      fdcId: 5556,
+      description: "Odd Thing",
+      dataType: "Branded",
+      brandedFoodCategory: `Includes any products that ${"x".repeat(150)}`,
+    });
+    const res = await addByFdc(5556).expect(201);
+    expect(res.body.data.food.category).toBeNull();
+  });
+
   it("imported foods show up in the catalog for everyone", async () => {
     await addByFdc(cheerios.fdcId).expect(201);
     const other = await registerUser(ctx);

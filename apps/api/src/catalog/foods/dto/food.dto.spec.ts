@@ -13,6 +13,7 @@ describe("food mappers", () => {
         usdaFood: null,
         userFood: { createdBy: "u1" },
         foodBrand: null,
+        foodCategory: null,
         servingSize: null,
       }),
     ).toEqual({
@@ -21,6 +22,7 @@ describe("food mappers", () => {
       fdcId: null,
       foodName: "Leftover Chili",
       brand: null,
+      category: null,
       servingSize: null,
       servingSizeUnit: null,
       lastSyncedAt: null,
@@ -38,6 +40,7 @@ describe("food mappers", () => {
       usdaFood: { fdcId: 123, lastSyncedAt: CREATED_AT },
       userFood: null,
       foodBrand: { brand: { brandId: "b1", brandName: "Acme" } },
+      foodCategory: { category: { categoryId: "c1", categoryName: "Cereal" } },
       servingSize: { amount: "40", unit: { unitId: "g", unitName: "g" } },
       nutrients: [
         {
@@ -55,6 +58,7 @@ describe("food mappers", () => {
       servingSize: "40.000",
       servingSizeUnit: { unitId: "g", unitName: "g" },
       brand: { brandId: "b1", brandName: "Acme" },
+      category: { categoryId: "c1", categoryName: "Cereal" },
       lastSyncedAt: CREATED_AT.toISOString(),
       nutrients: [{ nutrientId: "n1", amount: "5.0000" }],
     });

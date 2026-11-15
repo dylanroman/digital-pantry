@@ -2,6 +2,7 @@ import {
   FoodSourceType,
   type PrismaClient,
 } from "../src/generated/prisma/client";
+import usdaCategories from "./data/usda-branded-food-categories.json";
 import { BRANDS, FOODS, NUTRIENTS, UNITS } from "./seed-data";
 
 /** Upserts the sample catalog. Safe to run repeatedly. */
@@ -34,6 +35,15 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
       });
     }
 
+    // USDA categories normally come from the migration; re-adding them keeps
+    // the seed working on databases created another way.
+    await tx.category.createMany({
+      data: usdaCategories.categories.map(({ name }) => ({
+        categoryName: name,
+      })),
+      skipDuplicates: true,
+    });
+
     // Sample foods stand in for USDA FoodData Central branded foods. The
     // "sync" time is when the seed ran (usda_food.last_synced_at is required).
     const syncedAt = new Date();
@@ -45,6 +55,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
       nutrients,
       servingSize,
       servingSizeUnit,
+      category,
     } of Object.values(FOODS)) {
       const food = {
         foodId,
@@ -52,6 +63,16 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
         sourceType: FoodSourceType.USDA_BRANDED,
       };
       await tx.food.upsert({ where: { foodId }, create: food, update: food });
+
+      const { categoryId } = await tx.category.findUniqueOrThrow({
+        where: { categoryName: category },
+        select: { categoryId: true },
+      });
+      await tx.foodCategory.upsert({
+        where: { foodId },
+        create: { foodId, categoryId },
+        update: { categoryId },
+      });
 
       await tx.usdaFood.upsert({
         where: { foodId },

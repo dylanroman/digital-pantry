@@ -4,6 +4,17 @@ import { ApiProperty } from "@nestjs/swagger";
 export const SERVING_SIZE_SCALE = 3;
 export const NUTRIENT_AMOUNT_SCALE = 4;
 
+export class CategoryDto {
+  @ApiProperty({ format: "uuid" })
+  categoryId: string;
+
+  @ApiProperty({
+    example: "Processed Cereal Products",
+    description: "A USDA FoodData Central branded-food category",
+  })
+  categoryName: string;
+}
+
 export class UnitDto {
   @ApiProperty({ format: "uuid" })
   unitId: string;
@@ -40,8 +51,15 @@ export class NutrientDto {
 // Mappers (Prisma rows -> response DTOs)
 // ---------------------------------------------------------------------------
 
+export type CategoryRow = { categoryId: string; categoryName: string };
+
 export type UnitRow = { unitId: string; unitName: string };
 export type BrandRow = { brandId: string; brandName: string };
+
+export const toCategoryDto = (category: CategoryRow): CategoryDto => ({
+  categoryId: category.categoryId,
+  categoryName: category.categoryName,
+});
 
 export const toUnitDto = (unit: UnitRow): UnitDto => ({
   unitId: unit.unitId,

@@ -4,6 +4,7 @@ import { PantryDashboard } from "@/components/pantry/pantry-dashboard";
 import { getCurrentUser, serverGet, serverGetAll } from "@/lib/api/server";
 import type {
   Brand,
+  Category,
   Nutrient,
   Pantry,
   PantryFood,
@@ -30,7 +31,7 @@ export default async function PantryPage({ params }: Props) {
   const { data: pantry } = await serverGet<Pantry>(base);
   const isOwner = pantry.role === "OWNER";
 
-  const [user, foods, members, invites, units, brands, nutrients] =
+  const [user, foods, members, invites, units, brands, nutrients, categories] =
     await Promise.all([
       getCurrentUser(),
       serverGetAll<PantryFood>(`${base}/foods`, { sortBy: "foodName" }),
@@ -41,6 +42,7 @@ export default async function PantryPage({ params }: Props) {
       serverGetAll<Unit>("/units"),
       serverGetAll<Brand>("/brands"),
       serverGetAll<Nutrient>("/nutrients"),
+      serverGetAll<Category>("/categories"),
     ]);
 
   return (
@@ -50,7 +52,7 @@ export default async function PantryPage({ params }: Props) {
       members={members}
       invites={invites}
       currentUserId={user.userId}
-      lookups={{ units, brands, nutrients }}
+      lookups={{ units, brands, nutrients, categories }}
     />
   );
 }

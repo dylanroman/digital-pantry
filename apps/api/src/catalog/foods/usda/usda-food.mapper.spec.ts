@@ -1,5 +1,9 @@
 import fixture from "../../../../test/fixtures/fdc-branded-2517161.json";
-import { mapFdcFood, normalizeUnitName } from "./usda-food.mapper";
+import {
+  fdcCategoryName,
+  mapFdcFood,
+  normalizeUnitName,
+} from "./usda-food.mapper";
 
 /** Real FDC response: Cheerios, 20 GRM serving, nutrients per 100 g. */
 describe("mapFdcFood", () => {
@@ -7,8 +11,9 @@ describe("mapFdcFood", () => {
   const nutrient = (name: string) =>
     mapped.nutrients.find((n) => n.nutrientName === name);
 
-  it("maps name, brand, and serving size", () => {
+  it("maps name, brand, category, and serving size", () => {
     expect(mapped).toMatchObject({
+      categoryName: "Processed Cereal Products",
       fdcId: 2517161,
       foodName: "Cheerios Cereal",
       brandName: "Cheerios",
@@ -52,6 +57,7 @@ describe("mapFdcFood", () => {
       fdcId: 1,
       foodName: "WHOLE MILK",
       brandName: "Acme Dairy",
+      categoryName: null,
       serving: { amount: "240.000", unitName: "ml" },
       nutrients: [
         { nutrientName: "Energy", unitName: "kcal", amount: "150.0000" },
@@ -108,6 +114,21 @@ describe("mapFdcFood", () => {
     expect(food.nutrients).toEqual([
       { nutrientName: "Protein", unitName: "g", amount: "1.0000" },
     ]);
+  });
+});
+
+describe("fdcCategoryName", () => {
+  it("reads brandedFoodCategory, the search-result string, or the object form", () => {
+    expect(
+      fdcCategoryName({ brandedFoodCategory: "Fish – Unprepared/Unprocessed" }),
+    ).toBe("Fish - Unprepared/Unprocessed");
+    expect(fdcCategoryName({ foodCategory: "Cereal" })).toBe("Cereal");
+    expect(
+      fdcCategoryName({
+        foodCategory: { description: "Dairy and Egg Products" },
+      }),
+    ).toBe("Dairy and Egg Products");
+    expect(fdcCategoryName({})).toBeNull();
   });
 });
 

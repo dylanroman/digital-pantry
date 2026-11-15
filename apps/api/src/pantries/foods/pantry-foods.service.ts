@@ -32,7 +32,10 @@ import {
   UpdatePantryFoodDto,
 } from "./dto/pantry-food.dto";
 
-const INCLUDE_FOOD = { food: { include: FOOD_SUMMARY_INCLUDE } } as const;
+const INCLUDE_FOOD = {
+  food: { include: FOOD_SUMMARY_INCLUDE },
+  note: { select: { note: true } },
+} as const;
 const NOT_IN_PANTRY = "Food not found in this pantry";
 
 function toPantryFoodDto(row: {
@@ -40,11 +43,13 @@ function toPantryFoodDto(row: {
   foodId: string;
   quantity: DecimalLike;
   food: FoodSummaryRow;
+  note: { note: string } | null;
 }): PantryFoodDto {
   return {
     pantryId: row.pantryId,
     foodId: row.foodId,
     quantity: decimalToString(row.quantity, QUANTITY_SCALE),
+    notes: row.note?.note ?? null,
     food: toFoodSummaryDto(row.food),
   };
 }
@@ -75,6 +80,9 @@ export class PantryFoodsService {
           ? { contains: query.search, mode: "insensitive" }
           : undefined,
         foodBrand: query.brandId ? { brandId: query.brandId } : undefined,
+        foodCategory: query.categoryId
+          ? { categoryId: query.categoryId }
+          : undefined,
       },
     };
     const orderBy: Prisma.PantryFoodOrderByWithRelationInput[] =
@@ -136,7 +144,12 @@ export class PantryFoodsService {
 
     try {
       const row = await this.prisma.pantryFood.create({
-        data: { pantryId, foodId, quantity: dto.quantity },
+        data: {
+          pantryId,
+          foodId,
+          quantity: dto.quantity,
+          note: dto.notes ? { create: { note: dto.notes } } : undefined,
+        },
         include: INCLUDE_FOOD,
       });
       return toPantryFoodDto(row);
@@ -155,26 +168,52 @@ export class PantryFoodsService {
   }
 
   /** Sets the absolute quantity. 0 is allowed and keeps the row. */
-  async updateQuantity(
+  /**
+   * Sets the absolute quantity and/or the note. A null or blank note removes
+   * it; quantity 0 is allowed and keeps the row.
+   */
+  async update(
     userId: string,
     pantryId: string,
     foodId: string,
     dto: UpdatePantryFoodDto,
   ): Promise<PantryFoodDto> {
+    if (dto.quantity === undefined && dto.notes === undefined) {
+      throw validationError("body", "Provide quantity and/or notes");
+    }
     await this.access.requireMember(pantryId, userId);
-    try {
-      const row = await this.prisma.pantryFood.update({
-        where: { pantryId_foodId: { pantryId, foodId } },
-        data: { quantity: dto.quantity },
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const key = { pantryId_foodId: { pantryId, foodId } };
+      const existing = await tx.pantryFood.findUnique({
+        where: key,
+        select: { foodId: true },
+      });
+      if (!existing) throw new NotFoundException(NOT_IN_PANTRY);
+
+      if (dto.quantity !== undefined) {
+        await tx.pantryFood.update({
+          where: key,
+          data: { quantity: dto.quantity },
+        });
+      }
+      if (dto.notes !== undefined) {
+        if (dto.notes === null || dto.notes === "") {
+          await tx.pantryFoodNote.deleteMany({ where: { pantryId, foodId } });
+        } else {
+          await tx.pantryFoodNote.upsert({
+            where: key,
+            create: { pantryId, foodId, note: dto.notes },
+            update: { note: dto.notes },
+          });
+        }
+      }
+      return tx.pantryFood.findUniqueOrThrow({
+        where: key,
         include: INCLUDE_FOOD,
       });
-      return toPantryFoodDto(row);
-    } catch (error) {
-      if (isPrismaError(error, PrismaErrorCode.RecordNotFound)) {
-        throw new NotFoundException(NOT_IN_PANTRY);
-      }
-      throw error;
-    }
+    });
+    return toPantryFoodDto(row);
   }
 
   async remove(

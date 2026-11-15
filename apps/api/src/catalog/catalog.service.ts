@@ -6,14 +6,17 @@ import { PrismaService } from "../prisma/prisma.service";
 import { visibleFoodWhere } from "./foods/food-access";
 import {
   ListBrandsQueryDto,
+  ListCategoriesQueryDto,
   ListNutrientsQueryDto,
   ListUnitsQueryDto,
 } from "./dto/catalog-query.dto";
 import {
   BrandDetailDto,
   BrandDto,
+  CategoryDto,
   NutrientDto,
   toBrandDto,
+  toCategoryDto,
   toNutrientDto,
   toUnitDto,
   UnitDto,
@@ -89,6 +92,31 @@ export class CatalogService {
       }),
     ]);
     return Paginated.of(units.map(toUnitDto), total, query);
+  }
+
+  async listCategories(
+    query: ListCategoriesQueryDto,
+  ): Promise<Paginated<CategoryDto>> {
+    const where: Prisma.CategoryWhereInput = {
+      categoryName: contains(query.search),
+    };
+    const [total, categories] = await this.prisma.$transaction([
+      this.prisma.category.count({ where }),
+      this.prisma.category.findMany({
+        where,
+        orderBy: [{ categoryName: query.sortOrder }, { categoryId: "asc" }],
+        ...toSkipTake(query),
+      }),
+    ]);
+    return Paginated.of(categories.map(toCategoryDto), total, query);
+  }
+
+  async getCategory(categoryId: string): Promise<CategoryDto> {
+    const category = await this.prisma.category.findUnique({
+      where: { categoryId },
+    });
+    if (!category) throw new NotFoundException("Category not found");
+    return toCategoryDto(category);
   }
 
   async getUnit(unitId: string): Promise<UnitDto> {

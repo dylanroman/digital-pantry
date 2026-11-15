@@ -81,12 +81,15 @@ interface FoodSeed {
   brandId: string;
   servingSize: string;
   servingSizeUnit: string;
+  /** A USDA FoodData Central branded-food category name. */
+  category: string;
   nutrients: Partial<Record<NutrientKey, string>>;
 }
 
 export const FOODS = {
   oats: {
     foodId: id(4, 1),
+    category: "Cereal",
     fdcId: 9_000_001,
     foodName: "Rolled Oats",
     brandId: BRANDS.sunrise.brandId,
@@ -104,6 +107,7 @@ export const FOODS = {
   },
   milk: {
     foodId: id(4, 2),
+    category: "Milk",
     fdcId: 9_000_002,
     foodName: "Whole Milk",
     brandId: BRANDS.sunrise.brandId,
@@ -122,6 +126,7 @@ export const FOODS = {
   },
   rice: {
     foodId: id(4, 3),
+    category: "Rice",
     fdcId: 9_000_003,
     foodName: "Long Grain Brown Rice",
     brandId: BRANDS.greenValley.brandId,
@@ -138,6 +143,7 @@ export const FOODS = {
   },
   blackBeans: {
     foodId: id(4, 4),
+    category: "Canned & Bottled Beans",
     fdcId: 9_000_004,
     foodName: "Black Beans, Canned",
     brandId: BRANDS.greenValley.brandId,
@@ -155,6 +161,7 @@ export const FOODS = {
   },
   tuna: {
     foodId: id(4, 5),
+    category: "Canned Tuna",
     fdcId: 9_000_005,
     foodName: "Chunk Light Tuna in Water",
     brandId: BRANDS.oceanCatch.brandId,
@@ -170,6 +177,7 @@ export const FOODS = {
   },
   banana: {
     foodId: id(4, 6),
+    category: "Pre-Packaged Fruit & Vegetables",
     fdcId: 9_000_006,
     foodName: "Banana",
     brandId: BRANDS.generic.brandId,
@@ -187,6 +195,7 @@ export const FOODS = {
   },
   eggs: {
     foodId: id(4, 7),
+    category: "Eggs & Egg Substitutes",
     fdcId: 9_000_007,
     foodName: "Large Eggs",
     brandId: BRANDS.sunrise.brandId,
@@ -204,6 +213,7 @@ export const FOODS = {
   },
   oliveOil: {
     foodId: id(4, 8),
+    category: "Vegetable & Cooking Oils",
     fdcId: 9_000_008,
     foodName: "Extra Virgin Olive Oil",
     brandId: BRANDS.generic.brandId,

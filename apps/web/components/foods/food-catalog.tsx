@@ -24,13 +24,14 @@ import type { FoodSummary, PaginationMeta } from "@/lib/api/types";
 import { FoodDetailsDialog } from "./food-details-dialog";
 import { FoodEditorDialog } from "./food-editor-dialog";
 import type { FoodLookups } from "./food-fields";
-import { describeServing, SourceBadge } from "./food-meta";
+import { CategoryBadge, describeServing, SourceBadge } from "./food-meta";
 
 type FoodCatalogProps = {
   foods: FoodSummary[];
   meta: PaginationMeta;
   query: string;
   show: "all" | "mine" | "usda";
+  categoryId: string;
   currentUserId: string;
   lookups: FoodLookups;
 };
@@ -40,6 +41,7 @@ export function FoodCatalog({
   meta,
   query,
   show,
+  categoryId,
   currentUserId,
   lookups,
 }: FoodCatalogProps) {
@@ -52,6 +54,7 @@ export function FoodCatalog({
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (show !== "all") params.set("show", show);
+    if (categoryId) params.set("category", categoryId);
     if (page > 1) params.set("page", String(page));
     const qs = params.toString();
     return qs ? `/foods?${qs}` : "/foods";
@@ -84,6 +87,19 @@ export function FoodCatalog({
           <option value="all">All foods</option>
           <option value="mine">Created by me</option>
           <option value="usda">USDA foods</option>
+        </NativeSelect>
+        <NativeSelect
+          name="category"
+          aria-label="Category"
+          defaultValue={categoryId}
+        >
+          <option value="">All categories</option>
+
+          {lookups.categories.map((c) => (
+            <option key={c.categoryId} value={c.categoryId}>
+              {c.categoryName}
+            </option>
+          ))}
         </NativeSelect>
         <Button type="submit" variant="secondary">
           Search
@@ -150,6 +166,7 @@ export function FoodCatalog({
                 <div className="flex flex-wrap gap-1.5">
                   <SourceBadge food={food} />
                   {food.brand ? <Badge>{food.brand.brandName}</Badge> : null}
+                  <CategoryBadge food={food} />
                   {mine ? <Badge variant="clay">Yours</Badge> : null}
                 </div>
                 <p className="mt-auto text-sm text-muted-foreground">

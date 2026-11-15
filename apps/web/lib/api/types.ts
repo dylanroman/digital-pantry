@@ -76,6 +76,12 @@ export interface Brand {
   brandName: string;
 }
 
+/** A USDA FoodData Central branded-food category. */
+export interface Category {
+  categoryId: string;
+  categoryName: string;
+}
+
 export interface Nutrient {
   nutrientId: string;
   nutrientName: string;
@@ -88,6 +94,7 @@ export interface FoodSummary {
   fdcId: number | null;
   foodName: string;
   brand: Brand | null;
+  category: Category | null;
   servingSize: string | null;
   servingSizeUnit: Unit | null;
   lastSyncedAt: string | null;
@@ -110,7 +117,21 @@ export interface PantryFood {
   pantryId: string;
   foodId: string;
   quantity: string;
+  notes: string | null;
   food: FoodSummary;
+}
+
+/** A hit from the API's USDA FoodData Central search. */
+export interface UsdaSearchResult {
+  fdcId: number;
+  foodName: string;
+  brandName: string | null;
+  categoryName: string | null;
+  servingSize: string | null;
+  servingSizeUnit: string | null;
+  householdServing: string | null;
+  /** Set when the food is already in the database. */
+  foodId: string | null;
 }
 
 export interface ConsumeResult {

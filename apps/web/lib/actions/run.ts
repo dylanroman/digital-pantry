@@ -18,6 +18,15 @@ export async function callApi<T>(
   return data;
 }
 
+/** Like callApi, but also returns pagination metadata. */
+export async function callApiWithMeta<T>(
+  path: string,
+  options: Omit<ApiRequestOptions, "token"> = {},
+) {
+  const token = await getSessionToken();
+  return apiRequest<T>(path, { ...options, token });
+}
+
 /**
  * Runs a Server Action body and converts failures into an ActionResult.
  * A missing or rejected session clears the cookie and redirects to login

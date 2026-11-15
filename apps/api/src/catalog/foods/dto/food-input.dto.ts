@@ -70,6 +70,15 @@ export class CreateFoodDto {
   brandId?: string | null;
 
   @ApiPropertyOptional({
+    format: "uuid",
+    nullable: true,
+    description: "A USDA category from GET /categories",
+  })
+  @IsOptional()
+  @IsUUID("all")
+  categoryId?: string | null;
+
+  @ApiPropertyOptional({
     ...DECIMAL_SCHEMA,
     nullable: true,
     example: "55",
@@ -122,6 +131,15 @@ export class UpdateFoodDto {
   @IsOptional()
   @IsUUID("all")
   brandId?: string | null;
+
+  @ApiPropertyOptional({
+    format: "uuid",
+    nullable: true,
+    description: "A USDA category from GET /categories",
+  })
+  @IsOptional()
+  @IsUUID("all")
+  categoryId?: string | null;
 
   @ApiPropertyOptional({ ...DECIMAL_SCHEMA, nullable: true, example: "60" })
   @IsOptional()
@@ -178,6 +196,14 @@ export class ListFoodsQueryDto extends SearchQueryDto {
   @IsOptional()
   @IsUUID("all")
   brandId?: string;
+
+  @ApiPropertyOptional({
+    format: "uuid",
+    description: "Only foods in this USDA category",
+  })
+  @IsOptional()
+  @IsUUID("all")
+  categoryId?: string;
 
   @ApiPropertyOptional({
     format: "uuid",

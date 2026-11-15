@@ -47,6 +47,31 @@ describe("FdcClient", () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("searches branded foods with query parameters and validates the response", async () => {
+    const fetchMock = respond(200, {
+      totalHits: 1,
+      currentPage: 2,
+      totalPages: 1,
+      foods: [
+        { fdcId: 7, description: "Oat Milk", foodCategory: "Plant Based Milk" },
+      ],
+    });
+    const result = await client().searchFoods("oat milk", 2, 5);
+    expect(result.foods[0]?.description).toBe("Oat Milk");
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(
+      "https://fdc.example/v1/foods/search?query=oat+milk&dataType=Branded&pageNumber=2&pageSize=5",
+    );
+    expect((init?.headers as Record<string, string>)["X-Api-Key"]).toBe(
+      "test-key",
+    );
+
+    respond(200, { foods: "nope" });
+    await expect(client().searchFoods("x", 1, 5)).rejects.toBeInstanceOf(
+      UsdaUnavailableError,
+    );
+  });
+
   it("returns null when FDC has no such food", async () => {
     respond(404, "");
     await expect(client().getFood(1)).resolves.toBeNull();

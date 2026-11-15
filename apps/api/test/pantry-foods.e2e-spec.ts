@@ -47,11 +47,13 @@ describe("Pantry foods (e2e)", () => {
         pantryId,
         foodId: FOODS.oats.foodId,
         quantity: "2.500",
+        notes: null,
         food: {
           foodId: FOODS.oats.foodId,
           fdcId: FOODS.oats.fdcId,
           foodName: "Rolled Oats",
           brand: BRANDS.sunrise,
+          category: { categoryId: expect.any(String), categoryName: "Cereal" },
           servingSize: "40.000",
           servingSizeUnit: {
             unitId: FOODS.oats.servingSizeUnit,

@@ -13,11 +13,20 @@ const { uid, gid } = userInfo();
 execFileSync(
   "docker",
   [
-    "run", "--rm",
+    "run",
+    "--rm",
     ...(uid >= 0 ? ["-u", `${uid}:${gid}`] : []),
-    "-v", `${docs}:/data`,
+    "-v",
+    `${docs}:/data`,
     "minlag/mermaid-cli:12.0.0",
-    "-i", "erd.mmd", "-o", "erd.png", "-b", "white", "-s", "3",
+    "-i",
+    "erd.mmd",
+    "-o",
+    "erd.png",
+    "-b",
+    "white",
+    "-s",
+    "3",
   ],
   { stdio: "inherit" },
 );
@@ -33,12 +42,24 @@ const run = (cmd, args) => {
 
 const converted =
   (process.platform === "darwin" &&
-    run("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "92", png, "--out", jpeg])) ||
+    run("sips", [
+      "-s",
+      "format",
+      "jpeg",
+      "-s",
+      "formatOptions",
+      "92",
+      png,
+      "--out",
+      jpeg,
+    ])) ||
   run("magick", [png, "-quality", "92", jpeg]) ||
   run("convert", [png, "-quality", "92", jpeg]);
 
 if (!converted) {
-  console.error("Rendered docs/erd.png but could not convert it to JPEG (install ImageMagick).");
+  console.error(
+    "Rendered docs/erd.png but could not convert it to JPEG (install ImageMagick).",
+  );
   process.exit(1);
 }
 rmSync(png);

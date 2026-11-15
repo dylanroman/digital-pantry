@@ -45,3 +45,10 @@ export class ListUnitsQueryDto extends SearchQueryDto {
   @IsIn(["unitName"])
   sortBy = "unitName" as const;
 }
+
+export class ListCategoriesQueryDto extends SearchQueryDto {
+  @ApiPropertyOptional({ enum: ["categoryName"], default: "categoryName" })
+  @IsOptional()
+  @IsIn(["categoryName"])
+  sortBy = "categoryName" as const;
+}

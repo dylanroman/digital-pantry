@@ -18,12 +18,14 @@ import {
 import { CatalogService } from "./catalog.service";
 import {
   ListBrandsQueryDto,
+  ListCategoriesQueryDto,
   ListNutrientsQueryDto,
   ListUnitsQueryDto,
 } from "./dto/catalog-query.dto";
 import {
   BrandDetailDto,
   BrandDto,
+  CategoryDto,
   NutrientDto,
   UnitDto,
 } from "./dto/catalog.dto";
@@ -72,6 +74,28 @@ export class CatalogController {
     @Param("nutrientId", ParseUuidPipe) nutrientId: string,
   ): Promise<NutrientDto> {
     return this.catalog.getNutrient(nutrientId);
+  }
+
+  @Get("categories")
+  @ApiOperation({
+    summary: "Search and list USDA FoodData Central branded-food categories",
+  })
+  @ApiPaginatedResponse(CategoryDto)
+  listCategories(
+    @Query() query: ListCategoriesQueryDto,
+  ): Promise<Paginated<CategoryDto>> {
+    return this.catalog.listCategories(query);
+  }
+
+  @Get("categories/:categoryId")
+  @ApiOperation({ summary: "Get a category" })
+  @ApiParam({ name: "categoryId", format: "uuid" })
+  @ApiEnvelopeResponse(CategoryDto)
+  @ApiErrorResponses(HttpStatus.NOT_FOUND)
+  getCategory(
+    @Param("categoryId", ParseUuidPipe) categoryId: string,
+  ): Promise<CategoryDto> {
+    return this.catalog.getCategory(categoryId);
   }
 
   @Get("units")

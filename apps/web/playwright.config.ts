@@ -9,6 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const API_PORT = 4100;
 const WEB_PORT = 3100;
+const MOCK_FDC_PORT = 4199;
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 const DATABASE_URL =
@@ -30,6 +31,12 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
+      // Fake USDA FoodData Central: the API's USDA search/import talks to it.
+      command: `node e2e/mock-fdc-server.mjs ${MOCK_FDC_PORT} e2e-fdc-key`,
+      url: `http://localhost:${MOCK_FDC_PORT}/health`,
+      reuseExistingServer: false,
+    },
+    {
       // Migrate + seed the e2e database, then serve the built API.
       command:
         "pnpm --filter api db:migrate:deploy && pnpm --filter api db:seed && pnpm --filter api start:prod",
@@ -44,8 +51,8 @@ export default defineConfig({
         LOG_LEVEL: "silent",
         SWAGGER_ENABLED: "false",
         AUTH_RATE_LIMIT_MAX: "1000",
-        // No FDC key: tests only use USDA foods already in the database.
-        FDC_API_KEY: "",
+        FDC_API_KEY: "e2e-fdc-key",
+        FDC_API_BASE_URL: `http://localhost:${MOCK_FDC_PORT}/fdc/v1`,
       },
     },
     {

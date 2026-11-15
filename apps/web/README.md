@@ -4,17 +4,19 @@ The Next.js front end for the [Digital Pantry API](../api/README.md). It's a sep
 
 ## Features
 
-| Area             | What you can do                                                                                                                                                                                                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account          | Sign up, log in, log out. Edit your first and last name.                                                                                                                                                                          |
-| Pantries         | See the pantries you own or belong to, with member and food counts. Create pantries. Accept or decline pending invites.                                                                                                           |
-| Pantry dashboard | Summary cards (foods, low stock, members). Search, filter (low stock, USDA, custom) and sort foods. Each food shows its brand, source and serving size.                                                                           |
-| Quantities       | **+** adds one. **−** uses one through the API's consume endpoint; using the last of a food asks first, then removes it. Click a quantity to set an exact decimal value.                                                          |
-| Adding foods     | **Search** the catalog. Add by **USDA FoodData Central ID**: the API looks for it in the database first and imports it from USDA if missing. Or create a **custom** food (brand, serving size, nutrients) and add it in one step. |
-| Food details     | Nutrition per serving, brand, serving size, FDC ID and import date.                                                                                                                                                               |
-| Members (owner)  | Invite by email, revoke pending invites, remove members, rename or delete the pantry.                                                                                                                                             |
-| Members (member) | See who's in the pantry, manage its foods, leave the pantry.                                                                                                                                                                      |
-| Foods            | Browse and search the catalog (all, created by me, USDA). Create, edit (including nutrients) and delete your custom foods.                                                                                                        |
+| Area             | What you can do                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account          | Sign up, log in, log out. Edit your first and last name.                                                                                                                                                                                                                                                                                                                                                                                  |
+| Pantries         | See the pantries you own or belong to, with member and food counts. Create pantries. Accept or decline pending invites.                                                                                                                                                                                                                                                                                                                   |
+| Pantry dashboard | Summary cards (foods, low stock, members). Search (name, brand, category, notes), filter (low stock, USDA, custom, USDA category) and sort foods. Each food shows its brand, source, category, serving size and note.                                                                                                                                                                                                                     |
+| Quantities       | **+** adds one. **−** uses one through the API's consume endpoint; using the last of a food asks first, then removes it. **Edit** (or click the quantity) to set an exact decimal value and the item's note.                                                                                                                                                                                                                              |
+| Adding foods     | **USDA search** (the default): search USDA FoodData Central's branded foods, see each hit's brand, category and serving, and add it; the API imports it the first time. Hits already in the database say **In catalog**. You can also add by **FoodData Central ID**, pick from **My catalog**, or create a **custom** food (brand, category, serving size, nutrients). Set the quantity and an optional note once for whichever you add. |
+| Food details     | Nutrition per serving, brand, USDA category, serving size, FDC ID and import date.                                                                                                                                                                                                                                                                                                                                                        |
+| Members (owner)  | Invite by email, revoke pending invites, remove members, rename or delete the pantry.                                                                                                                                                                                                                                                                                                                                                     |
+| Members (member) | See who's in the pantry, manage its foods, leave the pantry.                                                                                                                                                                                                                                                                                                                                                                              |
+| Foods            | Browse and search the catalog (all, created by me, USDA), filtered by USDA category. Create, edit (including category and nutrients) and delete your custom foods.                                                                                                                                                                                                                                                                        |
+
+Categories are USDA FoodData Central's branded-food categories, loaded by the API; you can't make up your own. Pantry items have no expiration dates.
 
 The **Owner** role, **Member** role, "low stock" (1 or fewer left) and all permission checks come from the API. The UI only hides actions you can't perform; the API enforces them.
 
@@ -77,7 +79,7 @@ Open <http://localhost:3000>, create an account, and add a pantry.
 | --------- | ----------------------- | -------------------------------------------------------------------- |
 | `API_URL` | `http://localhost:4000` | Base URL of the Digital Pantry API. Read only by the Next.js server. |
 
-To add foods by USDA ID, the API needs `FDC_API_KEY` (see the API README). Foods already in the database, such as the seeded sample foods (IDs `9000001`–`9000008`), work without it.
+USDA search, and adding a USDA food that isn't in the database yet, need `FDC_API_KEY` in the API (see the API README). Without it, search shows an error, but foods already in the database, such as the seeded sample foods (IDs `9000001`–`9000008`), can still be added from **My catalog** or by ID. Searches run when you press Enter or **Search** (not on every keystroke), to save the key's USDA quota.
 
 ## Scripts
 
@@ -92,15 +94,17 @@ To add foods by USDA ID, the API needs `FDC_API_KEY` (see the API README). Foods
 
 ### Browser tests
 
-[`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA lookups use seeded foods, so no USDA API key or network access is needed.
+[`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed.
 
-The suite has 15 tests covering:
+The suite has 17 tests covering:
 
 - sign-up, login, logout, and the redirect back to the page you wanted
 - API validation errors and expired sessions
-- adding foods by search, by USDA ID, and as custom foods
-- +/− quantities, setting an exact quantity, and using the last of a food
-- nutrition details, filters, and rename/delete
+- USDA search (results, categories, **In catalog**, already-in-pantry), adding a hit with a quantity and note
+- adding foods from your catalog, by FoodData Central ID, and as custom foods, and the duplicate-food message
+- +/− quantities, editing the quantity and note (and clearing the note), and using the last of a food
+- nutrition details, filters (source and category), search over notes, and rename/delete
+- filtering the Foods catalog by USDA category
 - invites (accept, revoke, leave) and the not-found page
 - creating, editing and deleting custom foods, and editing your profile
 

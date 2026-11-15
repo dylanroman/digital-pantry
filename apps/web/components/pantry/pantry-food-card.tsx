@@ -1,19 +1,31 @@
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/lib/utils";
-import { Info, Minus, PackageOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Info,
+  Minus,
+  PackageOpen,
+  Pencil,
+  Plus,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
 
 import type { PantryFood } from "@/lib/api/types";
 import { compareQuantity, formatQuantity, isLowStock } from "@/lib/decimal";
 
-import { describeServing, SourceBadge } from "../foods/food-meta";
+import {
+  CategoryBadge,
+  describeServing,
+  SourceBadge,
+} from "../foods/food-meta";
 
 type PantryFoodCardProps = {
   item: PantryFood;
   busy: boolean;
   onIncrease: (item: PantryFood) => void;
   onDecrease: (item: PantryFood) => void;
-  onEditQuantity: (item: PantryFood) => void;
+  onEdit: (item: PantryFood) => void;
   onRemove: (item: PantryFood) => void;
   onShowDetails: (item: PantryFood) => void;
 };
@@ -23,7 +35,7 @@ export function PantryFoodCard({
   busy,
   onIncrease,
   onDecrease,
-  onEditQuantity,
+  onEdit,
   onRemove,
   onShowDetails,
 }: PantryFoodCardProps) {
@@ -51,6 +63,7 @@ export function PantryFoodCard({
           <div className="flex flex-wrap gap-1.5">
             <SourceBadge food={food} />
             {food.brand ? <Badge>{food.brand.brandName}</Badge> : null}
+            <CategoryBadge food={food} />
           </div>
         </div>
         <div className="flex shrink-0 gap-1">
@@ -61,6 +74,15 @@ export function PantryFoodCard({
             aria-label={`Nutrition and details for ${food.foodName}`}
           >
             <Info aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => onEdit(item)}
+            disabled={busy}
+            aria-label={`Edit ${food.foodName}`}
+          >
+            <Pencil aria-hidden="true" />
           </Button>
           <Button
             variant="ghost"
@@ -93,7 +115,7 @@ export function PantryFoodCard({
         </Button>
         <button
           type="button"
-          onClick={() => onEditQuantity(item)}
+          onClick={() => onEdit(item)}
           disabled={busy}
           className="group min-w-0 cursor-pointer rounded-md px-2 py-0.5 text-center outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
           aria-label={`Quantity ${formatQuantity(item.quantity)}. Set an exact quantity for ${food.foodName}`}
@@ -121,6 +143,18 @@ export function PantryFoodCard({
       </div>
 
       <div className="mt-auto space-y-2 text-sm text-muted-foreground">
+        {item.notes ? (
+          <p className="flex gap-2 rounded-md bg-warning-soft/60 px-2.5 py-1.5 text-foreground">
+            <StickyNote
+              className="mt-0.5 size-4 shrink-0 text-warning-soft-foreground"
+              aria-hidden="true"
+            />
+            <span className="line-clamp-3 break-words" title={item.notes}>
+              <span className="sr-only">Note: </span>
+              {item.notes}
+            </span>
+          </p>
+        ) : null}
         <p>{serving ? `Serving: ${serving}` : "No serving size recorded"}</p>
         {low ? (
           <Badge variant="clay">

@@ -22,8 +22,49 @@ export interface FdcFood {
   servingSize?: number | null;
   /** "GRM"/"g" for grams, "MLT"/"ml" for millilitres, ... */
   servingSizeUnit?: string | null;
+  /** Branded foods: the USDA branded-food category, e.g. "Cereal". */
+  brandedFoodCategory?: string | null;
+  /** Other data types use an object here; search results use a string. */
+  foodCategory?: string | { description?: string } | null;
   /** Branded foods: amounts are per 100 g (or 100 ml) of the food. */
   foodNutrients?: FdcFoodNutrient[] | null;
+}
+
+/** One hit from `GET /foods/search`. */
+export interface FdcSearchFood {
+  fdcId: number;
+  description: string;
+  dataType?: string;
+  brandName?: string | null;
+  brandOwner?: string | null;
+  /** In search results the branded category is a plain string. */
+  foodCategory?: string | null;
+  servingSize?: number | null;
+  servingSizeUnit?: string | null;
+  householdServingFullText?: string | null;
+}
+
+export interface FdcSearchResult {
+  totalHits: number;
+  currentPage: number;
+  totalPages: number;
+  foods: FdcSearchFood[];
+}
+
+export function isFdcSearchResult(value: unknown): value is FdcSearchResult {
+  if (typeof value !== "object" || value === null) return false;
+  const result = value as Record<string, unknown>;
+  return (
+    typeof result.totalHits === "number" &&
+    Array.isArray(result.foods) &&
+    result.foods.every(
+      (food) =>
+        typeof food === "object" &&
+        food !== null &&
+        typeof (food as Record<string, unknown>).fdcId === "number" &&
+        typeof (food as Record<string, unknown>).description === "string",
+    )
+  );
 }
 
 export function isFdcFood(value: unknown): value is FdcFood {

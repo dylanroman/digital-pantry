@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert } from "@repo/ui/alert";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
   Dialog,
@@ -12,16 +13,30 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
-import { CircleAlert, ExternalLink, Loader2, Plus, Search } from "lucide-react";
+import { Textarea } from "@repo/ui/textarea";
+import {
+  CircleAlert,
+  Database,
+  ExternalLink,
+  Loader2,
+  Plus,
+  Search,
+  Tag,
+} from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
 import { FormField } from "@/components/form-field";
 import { useAction } from "@/hooks/use-action";
 import type { FieldErrors } from "@/lib/action-result";
 import { createFoodInPantry } from "@/lib/actions/foods";
-import { addPantryFood, searchFoods } from "@/lib/actions/pantries";
-import type { FoodSummary } from "@/lib/api/types";
-import { isValidQuantity } from "@/lib/decimal";
+import { addPantryFood, searchFoods, searchUsda } from "@/lib/actions/pantries";
+import type {
+  FoodSummary,
+  PaginationMeta,
+  UsdaSearchResult,
+} from "@/lib/api/types";
+import { formatQuantity, isValidQuantity } from "@/lib/decimal";
+import { MAX_NOTE_LENGTH } from "@/lib/limits";
 
 import {
   EMPTY_FOOD,
@@ -30,7 +45,11 @@ import {
   type FoodFormValues,
   type FoodLookups,
 } from "../foods/food-fields";
-import { describeServing, SourceBadge } from "../foods/food-meta";
+import {
+  CategoryBadge,
+  describeServing,
+  SourceBadge,
+} from "../foods/food-meta";
 
 type AddFoodDialogProps = {
   pantryId: string;
@@ -38,116 +57,451 @@ type AddFoodDialogProps = {
   lookups: FoodLookups;
 };
 
+/** Quantity and notes apply to whichever food you add. */
+interface ItemDetails {
+  quantity: string;
+  notes: string;
+}
+
+function checkItem(details: ItemDetails): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!isValidQuantity(details.quantity.trim())) {
+    errors.quantity = "Use a number ≥ 0 with up to 3 decimal places.";
+  }
+  if (details.notes.trim().length > MAX_NOTE_LENGTH) {
+    errors.notes = `Keep notes to ${MAX_NOTE_LENGTH} characters.`;
+  }
+  return errors;
+}
+
 export function AddFoodDialog({
   pantryId,
   existingFoodIds,
   lookups,
 }: AddFoodDialogProps) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState("search");
+  const [tab, setTab] = useState("usda");
+  const [details, setDetails] = useState<ItemDetails>({
+    quantity: "1",
+    notes: "",
+  });
+  const [detailErrors, setDetailErrors] = useState<FieldErrors>({});
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setTab("usda");
+      setDetails({ quantity: "1", notes: "" });
+      setDetailErrors({});
+    }
+  }
+
+  /** Validates quantity/notes; returns the cleaned values or null. */
+  function readDetails(): { quantity: string; notes?: string } | null {
+    const errors = checkItem(details);
+    setDetailErrors(errors);
+    if (Object.keys(errors).length > 0) return null;
+    const notes = details.notes.trim();
+    return { quantity: details.quantity.trim(), ...(notes ? { notes } : {}) };
+  }
+
+  const shared = {
+    pantryId,
+    readDetails,
+    onDone: () => onOpenChange(false),
+    onFieldErrors: setDetailErrors,
+  };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button>
           <Plus aria-hidden="true" />
           Add food
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add food</DialogTitle>
           <DialogDescription>
-            Pick a food from the catalog, add one from the USDA database, or
-            create your own.
+            Search the USDA FoodData Central database, pick something already in
+            your catalog, or create your own food.
           </DialogDescription>
         </DialogHeader>
         {open ? (
-          <Tabs value={tab} onValueChange={setTab}>
-            <TabsList>
-              <TabsTrigger value="search">Search</TabsTrigger>
-              <TabsTrigger value="usda">USDA ID</TabsTrigger>
-              <TabsTrigger value="custom">Custom</TabsTrigger>
-            </TabsList>
-            <TabsContent value="search">
-              <SearchTab
-                pantryId={pantryId}
-                existingFoodIds={existingFoodIds}
-                onDone={() => setOpen(false)}
-              />
-            </TabsContent>
-            <TabsContent value="usda">
-              <UsdaTab pantryId={pantryId} onDone={() => setOpen(false)} />
-            </TabsContent>
-            <TabsContent value="custom">
-              <CustomTab
-                pantryId={pantryId}
-                lookups={lookups}
-                onDone={() => setOpen(false)}
-              />
-            </TabsContent>
-          </Tabs>
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+              <FormField
+                id="add-quantity"
+                label="Quantity"
+                error={detailErrors.quantity}
+              >
+                <Input
+                  inputMode="decimal"
+                  value={details.quantity}
+                  onChange={(e) =>
+                    setDetails({ ...details, quantity: e.target.value })
+                  }
+                  required
+                />
+              </FormField>
+              <FormField
+                id="add-notes"
+                label="Notes"
+                optional
+                error={detailErrors.notes}
+              >
+                <Textarea
+                  className="min-h-10"
+                  rows={1}
+                  maxLength={MAX_NOTE_LENGTH}
+                  placeholder="e.g. Top shelf, opened Monday"
+                  value={details.notes}
+                  onChange={(e) =>
+                    setDetails({ ...details, notes: e.target.value })
+                  }
+                />
+              </FormField>
+            </div>
+            <Tabs value={tab} onValueChange={setTab}>
+              <TabsList>
+                <TabsTrigger value="usda">USDA search</TabsTrigger>
+                <TabsTrigger value="catalog">My catalog</TabsTrigger>
+                <TabsTrigger value="custom">Custom</TabsTrigger>
+              </TabsList>
+              <TabsContent value="usda">
+                <UsdaTab {...shared} existingFoodIds={existingFoodIds} />
+              </TabsContent>
+              <TabsContent value="catalog">
+                <CatalogTab {...shared} existingFoodIds={existingFoodIds} />
+              </TabsContent>
+              <TabsContent value="custom">
+                <CustomTab {...shared} lookups={lookups} />
+              </TabsContent>
+            </Tabs>
+          </div>
         ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function QuantityInput({
-  id,
-  value,
-  onChange,
-  error,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-}) {
+type TabProps = {
+  pantryId: string;
+  readDetails: () => { quantity: string; notes?: string } | null;
+  onDone: () => void;
+  onFieldErrors: (errors: FieldErrors) => void;
+};
+
+/** The API's 409 wording is for developers; say it in UI terms. */
+function addFailureMessage(failure: { code?: string; error: string }) {
+  return failure.code === "CONFLICT"
+    ? "This food is already in the pantry. Use Edit on its card to change the quantity or notes."
+    : failure.error;
+}
+
+function ErrorAlert({ message }: { message?: string }) {
+  if (!message) return null;
   return (
-    <FormField
-      id={id}
-      label="Quantity"
-      hint="How many you have. Decimals are fine."
-      error={error}
-    >
-      <Input
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required
-      />
-    </FormField>
+    <Alert variant="error">
+      <CircleAlert aria-hidden="true" />
+      <p>{message}</p>
+    </Alert>
   );
 }
 
-function quantityError(quantity: string) {
-  return isValidQuantity(quantity)
-    ? undefined
-    : "Use a number ≥ 0 with up to 3 decimal places.";
+// -------------------------------------------------------------- USDA search
+
+function UsdaTab({
+  pantryId,
+  readDetails,
+  onDone,
+  onFieldErrors,
+  existingFoodIds,
+}: TabProps & { existingFoodIds: Set<string> }) {
+  const [query, setQuery] = useState("");
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [results, setResults] = useState<UsdaSearchResult[]>([]);
+  const [meta, setMeta] = useState<PaginationMeta | null>(null);
+  const [searchError, setSearchError] = useState<string>();
+  const [searching, startSearch] = useTransition();
+  const [addingId, setAddingId] = useState<number>();
+  const [addError, setAddError] = useState<string>();
+  const { pending, run } = useAction();
+
+  // Searches run on submit (not per keystroke) to spare the USDA rate limit.
+  function search(page: number) {
+    const term = page === 1 ? query.trim() : (submitted ?? "");
+    if (term.length < 2) {
+      setSearchError("Type at least 2 characters to search.");
+      return;
+    }
+    setSearchError(undefined);
+    startSearch(async () => {
+      const result = await searchUsda(term, page);
+      if (!result.ok) {
+        setSearchError(result.error);
+        return;
+      }
+      setSubmitted(term);
+      setMeta(result.data.meta);
+      setResults((prev) =>
+        page === 1 ? result.data.items : [...prev, ...result.data.items],
+      );
+    });
+  }
+
+  function add(hit: UsdaSearchResult) {
+    const details = readDetails();
+    if (!details) return;
+    setAddingId(hit.fdcId);
+    setAddError(undefined);
+    run(() => addPantryFood(pantryId, { fdcId: hit.fdcId, ...details }), {
+      success: (row) => `Added ${row.food.foodName}`,
+      onSuccess: onDone,
+      onError: (failure) => {
+        if (failure.fieldErrors) onFieldErrors(failure.fieldErrors);
+        setAddError(addFailureMessage(failure));
+      },
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <form
+        role="search"
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search(1);
+        }}
+      >
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Search USDA foods"
+            placeholder="Search USDA branded foods, e.g. cheerios"
+            className="pl-9"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            maxLength={100}
+            autoFocus
+          />
+        </div>
+        <Button type="submit" variant="secondary" disabled={searching}>
+          {searching ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : null}
+          Search
+        </Button>
+      </form>
+
+      <ErrorAlert message={searchError ?? addError} />
+
+      <div aria-live="polite" aria-busy={searching}>
+        {submitted === null ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Search over 2 million branded foods from USDA FoodData Central.
+            Foods are copied into your catalog the first time anyone adds them.
+          </p>
+        ) : results.length === 0 && !searching ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            USDA has no branded foods matching “{submitted}”.
+          </p>
+        ) : (
+          <>
+            <ul
+              aria-label="USDA search results"
+              className="max-h-80 divide-y divide-border overflow-y-auto rounded-md border border-border"
+            >
+              {results.map((hit) => {
+                const inPantry =
+                  hit.foodId !== null && existingFoodIds.has(hit.foodId);
+                const serving =
+                  hit.servingSize && hit.servingSizeUnit
+                    ? `${formatQuantity(hit.servingSize)} ${hit.servingSizeUnit}`
+                    : null;
+                return (
+                  <li
+                    key={hit.fdcId}
+                    className="flex items-center justify-between gap-3 p-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-medium break-words">{hit.foodName}</p>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                        {hit.brandName ? <span>{hit.brandName}</span> : null}
+                        {serving ? <span>· {serving}</span> : null}
+                        <span>· FDC {hit.fdcId}</span>
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {hit.categoryName ? (
+                          <Badge title="USDA FoodData Central category">
+                            <Tag aria-hidden="true" />
+                            {hit.categoryName}
+                          </Badge>
+                        ) : null}
+                        {hit.foodId ? (
+                          <Badge
+                            variant="success"
+                            title="Already in the database: adding it won't call USDA"
+                          >
+                            <Database aria-hidden="true" />
+                            In catalog
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={inPantry ? "outline" : "default"}
+                      disabled={inPantry || pending}
+                      onClick={() => add(hit)}
+                      aria-label={
+                        inPantry
+                          ? `${hit.foodName} is already in this pantry`
+                          : `Add ${hit.foodName}`
+                      }
+                    >
+                      {pending && addingId === hit.fdcId ? (
+                        <Loader2 className="animate-spin" aria-hidden="true" />
+                      ) : null}
+                      {inPantry ? "In pantry" : "Add"}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+            {meta && meta.page < meta.totalPages ? (
+              <div className="mt-3 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                <span>
+                  Showing {results.length} of {meta.totalItems}
+                  {meta.totalItems >= 200 ? "+" : ""}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={searching}
+                  onClick={() => search(meta.page + 1)}
+                >
+                  Load more
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      <ByIdForm
+        pantryId={pantryId}
+        readDetails={readDetails}
+        onDone={onDone}
+        onFieldErrors={onFieldErrors}
+      />
+    </div>
+  );
 }
 
-// ------------------------------------------------------------------ search
+/** Fallback for people who already know a FoodData Central ID. */
+function ByIdForm({ pantryId, readDetails, onDone, onFieldErrors }: TabProps) {
+  const [fdcId, setFdcId] = useState("");
+  const [error, setError] = useState<string>();
+  const [alertMessage, setAlertMessage] = useState<string>();
+  const { pending, run } = useAction();
 
-function SearchTab({
+  return (
+    <details className="rounded-md border border-border px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium">
+        Know the FoodData Central ID?
+      </summary>
+      {alertMessage ? (
+        <div className="mt-3">
+          <ErrorAlert message={alertMessage} />
+        </div>
+      ) : null}
+      <form
+        className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const id = Number(fdcId.trim());
+          if (!/^\d+$/.test(fdcId.trim()) || id < 1 || id > 2_147_483_647) {
+            setError("Enter a FoodData Central ID (a whole number).");
+            return;
+          }
+          const details = readDetails();
+          if (!details) return;
+          setError(undefined);
+          setAlertMessage(undefined);
+          run(() => addPantryFood(pantryId, { fdcId: id, ...details }), {
+            success: (row) => `Added ${row.food.foodName}`,
+            onSuccess: onDone,
+            onError: (failure) => {
+              if (failure.fieldErrors?.quantity || failure.fieldErrors?.notes)
+                onFieldErrors(failure.fieldErrors);
+              if (failure.code === "NOT_FOUND" && /USDA/.test(failure.error)) {
+                setError("USDA has no food with this ID.");
+              } else {
+                setAlertMessage(addFailureMessage(failure));
+              }
+            },
+          });
+        }}
+      >
+        <div className="flex-1">
+          <FormField id="fdc-id" label="FoodData Central ID" error={error}>
+            <Input
+              inputMode="numeric"
+              value={fdcId}
+              onChange={(e) => setFdcId(e.target.value)}
+              placeholder="e.g. 2517161"
+            />
+          </FormField>
+        </div>
+        <Button
+          type="submit"
+          variant="outline"
+          className="sm:mt-6"
+          disabled={pending}
+        >
+          {pending ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : null}
+          Add by ID
+        </Button>
+      </form>
+      <a
+        href="https://fdc.nal.usda.gov/food-search?type=Branded"
+        target="_blank"
+        rel="noreferrer"
+        className="mt-2 inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+      >
+        Browse FoodData Central
+        <ExternalLink className="size-3.5" aria-hidden="true" />
+      </a>
+    </details>
+  );
+}
+
+// ------------------------------------------------------------- my catalog
+
+function CatalogTab({
   pantryId,
-  existingFoodIds,
+  readDetails,
   onDone,
-}: {
-  pantryId: string;
-  existingFoodIds: Set<string>;
-  onDone: () => void;
-}) {
+  onFieldErrors,
+  existingFoodIds,
+}: TabProps & { existingFoodIds: Set<string> }) {
   const [query, setQuery] = useState("");
-  const [quantity, setQuantity] = useState("1");
   const [results, setResults] = useState<FoodSummary[] | null>(null);
   const [searchError, setSearchError] = useState<string>();
-  const [quantityErr, setQuantityErr] = useState<string>();
   const [searching, startSearch] = useTransition();
   const [addingId, setAddingId] = useState<string>();
   const { pending, run } = useAction();
 
-  // Debounced search (also runs once on open with an empty query).
+  // The local catalog is cheap to query, so this one searches as you type.
   useEffect(() => {
     const handle = setTimeout(() => {
       startSearch(async () => {
@@ -164,21 +518,17 @@ function SearchTab({
   }, [query]);
 
   function add(food: FoodSummary) {
-    const err = quantityError(quantity.trim());
-    setQuantityErr(err);
-    if (err) return;
+    const details = readDetails();
+    if (!details) return;
     setAddingId(food.foodId);
-    run(
-      () =>
-        addPantryFood(pantryId, {
-          foodId: food.foodId,
-          quantity: quantity.trim(),
-        }),
-      {
-        success: `Added ${food.foodName}`,
-        onSuccess: onDone,
+    run(() => addPantryFood(pantryId, { foodId: food.foodId, ...details }), {
+      success: `Added ${food.foodName}`,
+      onSuccess: onDone,
+      onError: (failure) => {
+        if (failure.fieldErrors) onFieldErrors(failure.fieldErrors);
+        setSearchError(addFailureMessage(failure));
       },
-    );
+    });
   }
 
   return (
@@ -190,28 +540,14 @@ function SearchTab({
         />
         <Input
           type="search"
-          aria-label="Search foods"
-          placeholder="Search by name, e.g. oats"
+          aria-label="Search your catalog"
+          placeholder="Foods already in Digital Pantry, e.g. oats"
           className="pl-9"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          autoFocus
         />
       </div>
-      <QuantityInput
-        id="search-quantity"
-        value={quantity}
-        onChange={setQuantity}
-        error={quantityErr}
-      />
-
-      {searchError ? (
-        <Alert variant="error">
-          <CircleAlert aria-hidden="true" />
-          <p>{searchError}</p>
-        </Alert>
-      ) : null}
-
+      <ErrorAlert message={searchError} />
       <div aria-live="polite" aria-busy={searching}>
         {results === null ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
@@ -219,10 +555,13 @@ function SearchTab({
           </p>
         ) : results.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No foods match “{query}”. Try the USDA ID or Custom tab.
+            Nothing in your catalog matches “{query}”. Try USDA search.
           </p>
         ) : (
-          <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-border">
+          <ul
+            aria-label="Catalog results"
+            className="max-h-80 divide-y divide-border overflow-y-auto rounded-md border border-border"
+          >
             {results.map((food) => {
               const inPantry = existingFoodIds.has(food.foodId);
               const serving = describeServing(food);
@@ -231,13 +570,14 @@ function SearchTab({
                   key={food.foodId}
                   className="flex items-center justify-between gap-3 p-3"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{food.foodName}</p>
-                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-medium break-words">{food.foodName}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <SourceBadge food={food} />
+                      <CategoryBadge food={food} />
                       {food.brand ? <span>{food.brand.brandName}</span> : null}
                       {serving ? <span>· {serving}</span> : null}
-                    </p>
+                    </div>
                   </div>
                   <Button
                     size="sm"
@@ -265,119 +605,16 @@ function SearchTab({
   );
 }
 
-// -------------------------------------------------------------------- usda
-
-function UsdaTab({
-  pantryId,
-  onDone,
-}: {
-  pantryId: string;
-  onDone: () => void;
-}) {
-  const [fdcId, setFdcId] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string>();
-  const { pending, run } = useAction();
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const id = Number(fdcId.trim());
-        const next: FieldErrors = {};
-        if (!/^\d+$/.test(fdcId.trim()) || id < 1 || id > 2_147_483_647) {
-          next.fdcId = "Enter a FoodData Central ID (a whole number).";
-        }
-        const qErr = quantityError(quantity.trim());
-        if (qErr) next.quantity = qErr;
-        setErrors(next);
-        setFormError(undefined);
-        if (Object.keys(next).length > 0) return;
-
-        run(
-          () =>
-            addPantryFood(pantryId, { fdcId: id, quantity: quantity.trim() }),
-          {
-            success: (row) => `Added ${row.food.foodName}`,
-            onSuccess: onDone,
-            onError: (failure) => {
-              if (failure.code === "NOT_FOUND" && /USDA/.test(failure.error)) {
-                setErrors({ fdcId: "USDA has no food with this ID." });
-              } else {
-                setErrors(failure.fieldErrors ?? {});
-                setFormError(failure.error);
-              }
-            },
-          },
-        );
-      }}
-    >
-      <p className="text-sm text-muted-foreground">
-        We check our database first and import the food from USDA FoodData
-        Central the first time anyone adds it, including its brand, serving
-        size, and nutrition.
-      </p>
-      {formError ? (
-        <Alert variant="error">
-          <CircleAlert aria-hidden="true" />
-          <p>{formError}</p>
-        </Alert>
-      ) : null}
-      <FormField
-        id="fdc-id"
-        label="FoodData Central ID"
-        error={errors.fdcId}
-        hint="Branded foods only, e.g. 2517161."
-      >
-        <Input
-          inputMode="numeric"
-          value={fdcId}
-          onChange={(e) => setFdcId(e.target.value)}
-          required
-        />
-      </FormField>
-      <QuantityInput
-        id="usda-quantity"
-        value={quantity}
-        onChange={setQuantity}
-        error={errors.quantity}
-      />
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <a
-          href="https://fdc.nal.usda.gov/food-search?type=Branded"
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
-        >
-          Find an ID on FoodData Central
-          <ExternalLink className="size-3.5" aria-hidden="true" />
-        </a>
-        <Button type="submit" disabled={pending}>
-          {pending ? (
-            <Loader2 className="animate-spin" aria-hidden="true" />
-          ) : null}
-          {pending ? "Looking up…" : "Add from USDA"}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 // ------------------------------------------------------------------ custom
 
 function CustomTab({
   pantryId,
-  lookups,
+  readDetails,
   onDone,
-}: {
-  pantryId: string;
-  lookups: FoodLookups;
-  onDone: () => void;
-}) {
+  onFieldErrors,
+  lookups,
+}: TabProps & { lookups: FoodLookups }) {
   const [values, setValues] = useState<FoodFormValues>(EMPTY_FOOD);
-  const [quantity, setQuantity] = useState("1");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
   const { pending, run } = useAction();
@@ -387,24 +624,24 @@ function CustomTab({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        const qErr = quantityError(quantity.trim());
-        if (qErr) {
-          setErrors({ quantity: qErr });
-          return;
-        }
+        const details = readDetails();
+        if (!details) return;
         setFormError(undefined);
         run(
           () =>
             createFoodInPantry(
               pantryId,
               formValuesToInput(values),
-              quantity.trim(),
+              details.quantity,
+              details.notes,
             ),
           {
             success: (row) => `Created and added ${row.food.foodName}`,
             onSuccess: onDone,
             onError: (failure) => {
               setErrors(failure.fieldErrors ?? {});
+              if (failure.fieldErrors?.quantity || failure.fieldErrors?.notes)
+                onFieldErrors(failure.fieldErrors);
               setFormError(failure.error);
             },
           },
@@ -415,24 +652,13 @@ function CustomTab({
         Custom foods are yours: other people only see them in pantries you
         share.
       </p>
-      {formError ? (
-        <Alert variant="error">
-          <CircleAlert aria-hidden="true" />
-          <p>{formError}</p>
-        </Alert>
-      ) : null}
+      <ErrorAlert message={formError} />
       <FoodFields
         idPrefix="custom"
         values={values}
         onChange={setValues}
         lookups={lookups}
         errors={errors}
-      />
-      <QuantityInput
-        id="custom-quantity"
-        value={quantity}
-        onChange={setQuantity}
-        error={errors.quantity}
       />
       <div className="flex justify-end">
         <Button type="submit" disabled={pending || !values.foodName.trim()}>

@@ -11,6 +11,7 @@ import { callApi, runAction, seg } from "./run";
 export interface FoodInput {
   foodName: string;
   brandId: string | null;
+  categoryId: string | null;
   servingSize: string | null;
   servingSizeUnitId: string | null;
   nutrients: { nutrientId: string; amount: string }[];
@@ -31,6 +32,7 @@ function validate(input: FoodInput) {
 const body = (input: FoodInput) => ({
   foodName: input.foodName.trim(),
   brandId: input.brandId,
+  categoryId: input.categoryId,
   servingSize: input.servingSize,
   servingSizeUnitId: input.servingSizeUnitId,
   nutrients: input.nutrients,
@@ -80,6 +82,7 @@ export async function createFoodInPantry(
   pantryId: string,
   input: FoodInput,
   quantity: string,
+  notes?: string,
 ): Promise<ActionResult<PantryFood>> {
   const invalid = validate(input);
   if (invalid) return invalid;
@@ -95,7 +98,7 @@ export async function createFoodInPantry(
     });
     const row = await callApi<PantryFood>(`/pantries/${seg(pantryId)}/foods`, {
       method: "POST",
-      body: { foodId: food.foodId, quantity },
+      body: { foodId: food.foodId, quantity, ...(notes ? { notes } : {}) },
     });
     revalidatePath(`/pantries/${pantryId}`);
     revalidatePath("/pantries");

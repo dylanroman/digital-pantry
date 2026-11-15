@@ -1,6 +1,6 @@
 # Digital Pantry
 
-A pnpm + Turborepo monorepo for Digital Pantry: users keep shared pantries, invite household members, and track how much of each food they have. The API and the web front end are **separate apps**: the web app only talks to the API over HTTP.
+A pnpm + Turborepo monorepo for Digital Pantry: users keep shared pantries, invite household members, and track how much of each food they have, with USDA categories and notes. The API and the web front end are **separate apps**: the web app only talks to the API over HTTP.
 
 > **Docs:** [`apps/api/README.md`](apps/api/README.md) is the canonical API reference, and [`apps/web/README.md`](apps/web/README.md) covers the front end.
 >
@@ -10,7 +10,7 @@ A pnpm + Turborepo monorepo for Digital Pantry: users keep shared pantries, invi
 
 ![Digital Pantry ERD](apps/api/docs/erd.jpeg)
 
-The ERD source is [`apps/api/docs/erd.mmd`](apps/api/docs/erd.mmd) (Mermaid), the source of truth for the database; the image above is rendered from it. It is implemented in [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma). Version 2 lets `Food` be either a USDA branded food or a user-defined food; version 3 moves a food's serving size into its own `ServingSize` table; version 4 removes every nullable column (USDA and user-defined foods become `UsdaFood`/`UserFood` subtype tables, and brand moves to `FoodBrand`). The schema is in 3NF/BCNF; see the API README's Normalization section. Adding a food to a pantry by USDA `fdcId` looks it up locally first and imports it from USDA FoodData Central if missing. The original ERD is kept at [`apps/api/docs/erd-original.jpeg`](apps/api/docs/erd-original.jpeg).
+The ERD source is [`apps/api/docs/erd.mmd`](apps/api/docs/erd.mmd) (Mermaid), the source of truth for the database; the image above is rendered from it. It is implemented in [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma). Version 2 lets `Food` be either a USDA branded food or a user-defined food; version 3 moves a food's serving size into its own `ServingSize` table; version 4 removes every nullable column (USDA and user-defined foods become `UsdaFood`/`UserFood` subtype tables, and brand moves to `FoodBrand`). The schema is in 3NF/BCNF; see the API README's Normalization section. Adding a food to a pantry by USDA `fdcId` looks it up locally first and imports it from USDA FoodData Central if missing. Version 5 adds USDA FoodData Central categories (`Category`, `FoodCategory`) and an optional note per pantry item (`PantryFoodNote`), still with no nullable columns. The web app's **Add food** dialog searches USDA's branded foods (`GET /usda/foods`) and adds a hit with a quantity and note. Pantry items have no expiration dates.
 
 ## What's inside
 

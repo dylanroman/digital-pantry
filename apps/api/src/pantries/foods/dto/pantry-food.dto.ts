@@ -9,6 +9,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from "class-validator";
 
 import { FoodSummaryDto } from "../../../catalog/foods/dto/food.dto";
@@ -21,6 +22,8 @@ import {
 
 /** PantryFood.quantity is DECIMAL(12,3). */
 export const QUANTITY_SCALE = 3;
+/** pantry_food_note.note is 1-500 characters (CHECK constraint). */
+export const MAX_NOTE_LENGTH = 500;
 export const QUANTITY_RULES: DecimalAmountOptions = {
   integerDigits: 9,
   fractionDigits: QUANTITY_SCALE,
@@ -68,16 +71,41 @@ export class AddPantryFoodDto {
   })
   @IsDecimalAmount(QUANTITY_RULES)
   quantity: string;
+
+  @ApiPropertyOptional({
+    example: "Top shelf, opened Monday",
+    maxLength: MAX_NOTE_LENGTH,
+    description: "Optional note on this pantry item. Blank means no note.",
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(MAX_NOTE_LENGTH)
+  notes?: string;
 }
 
+/** Partial update: quantity and/or notes (at least one). */
 export class UpdatePantryFoodDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     ...DECIMAL_SCHEMA,
     example: "4",
     description: "New absolute quantity. Non-negative decimal, max 3 decimals",
   })
+  @ValidateIf((dto: UpdatePantryFoodDto) => dto.quantity !== undefined)
   @IsDecimalAmount(QUANTITY_RULES)
-  quantity: string;
+  quantity?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MAX_NOTE_LENGTH,
+    description: "New note. `null` or a blank string removes the note.",
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(MAX_NOTE_LENGTH)
+  notes?: string | null;
 }
 
 export class ConsumePantryFoodDto {
@@ -113,6 +141,14 @@ export class ListPantryFoodsQueryDto extends SortOrderQueryDto {
   @IsUUID("all")
   brandId?: string;
 
+  @ApiPropertyOptional({
+    format: "uuid",
+    description: "Only foods in this USDA category",
+  })
+  @IsOptional()
+  @IsUUID("all")
+  categoryId?: string;
+
   @ApiPropertyOptional({ enum: PANTRY_FOOD_SORT_FIELDS, default: "foodName" })
   @IsOptional()
   @IsIn(PANTRY_FOOD_SORT_FIELDS)
@@ -131,6 +167,14 @@ export class PantryFoodDto {
     description: "Decimal string with 3 decimal places",
   })
   quantity: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: "Top shelf, opened Monday",
+    description: "Note on this pantry item, or null",
+  })
+  notes: string | null;
 
   @ApiProperty({ type: FoodSummaryDto })
   food: FoodSummaryDto;

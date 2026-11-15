@@ -94,17 +94,18 @@ export class PantryFoodsController {
 
   @Patch(":foodId")
   @ApiOperation({
-    summary: "Set the quantity of a food in a pantry (any member)",
+    summary:
+      "Update the quantity and/or note of a food in a pantry (any member)",
   })
   @ApiParam({ name: "foodId", format: "uuid" })
   @ApiEnvelopeResponse(PantryFoodDto)
-  updateQuantity(
+  update(
     @CurrentUser() user: AuthenticatedUser,
     @Param("pantryId", ParseUuidPipe) pantryId: string,
     @Param("foodId", ParseUuidPipe) foodId: string,
     @Body() dto: UpdatePantryFoodDto,
   ): Promise<PantryFoodDto> {
-    return this.foods.updateQuantity(user.userId, pantryId, foodId, dto);
+    return this.foods.update(user.userId, pantryId, foodId, dto);
   }
 
   @Delete(":foodId")

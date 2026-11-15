@@ -12,9 +12,12 @@ import type {
   Pantry,
   PantryFood,
   PantryInvite,
+  PaginationMeta,
+  UsdaSearchResult,
 } from "../api/types";
 import { isValidQuantity } from "../decimal";
-import { callApi, runAction, seg } from "./run";
+import { MAX_NOTE_LENGTH } from "../limits";
+import { callApi, callApiWithMeta, runAction, seg } from "./run";
 
 const pantryPath = (pantryId: string) => `/pantries/${seg(pantryId)}`;
 
@@ -139,13 +142,21 @@ export async function respondToInvite(
 
 // ------------------------------------------------------------ pantry foods
 
-export type AddFoodInput =
-  { foodId: string; quantity: string } | { fdcId: number; quantity: string };
+export type AddFoodInput = ({ foodId: string } | { fdcId: number }) & {
+  quantity: string;
+  /** Optional note; blank means none. */
+  notes?: string;
+};
 
 export async function addPantryFood(
   pantryId: string,
   input: AddFoodInput,
 ): Promise<ActionResult<PantryFood>> {
+  if (input.notes && input.notes.trim().length > MAX_NOTE_LENGTH) {
+    return fail("That note is too long.", {
+      notes: `Keep notes to ${MAX_NOTE_LENGTH} characters.`,
+    });
+  }
   if (!isValidQuantity(input.quantity)) {
     return fail("Enter a valid quantity.", {
       quantity: "Use a number ≥ 0 with up to 3 decimal places.",
@@ -161,27 +172,42 @@ export async function addPantryFood(
   });
 }
 
-export async function setPantryFoodQuantity(
+/** Updates the quantity and/or note (null or blank clears the note). */
+export async function updatePantryFood(
   pantryId: string,
   foodId: string,
-  quantity: string,
+  changes: { quantity?: string; notes?: string | null },
 ): Promise<ActionResult<PantryFood>> {
-  if (!isValidQuantity(quantity)) {
+  if (changes.quantity !== undefined && !isValidQuantity(changes.quantity)) {
     return fail("Enter a valid quantity.", {
       quantity: "Use a number ≥ 0 with up to 3 decimal places.",
+    });
+  }
+  if (
+    typeof changes.notes === "string" &&
+    changes.notes.trim().length > MAX_NOTE_LENGTH
+  ) {
+    return fail("That note is too long.", {
+      notes: `Keep notes to ${MAX_NOTE_LENGTH} characters.`,
     });
   }
   return runAction(async () => {
     const row = await callApi<PantryFood>(
       `${pantryPath(pantryId)}/foods/${seg(foodId)}`,
-      {
-        method: "PATCH",
-        body: { quantity },
-      },
+      { method: "PATCH", body: changes },
     );
     refreshPantry(pantryId);
     return row;
   });
+}
+
+/** Sets the absolute quantity (used by the + button). */
+export async function setPantryFoodQuantity(
+  pantryId: string,
+  foodId: string,
+  quantity: string,
+): Promise<ActionResult<PantryFood>> {
+  return updatePantryFood(pantryId, foodId, { quantity });
 }
 
 export async function consumePantryFood(
@@ -232,4 +258,34 @@ export async function getFoodDetail(
   foodId: string,
 ): Promise<ActionResult<FoodDetail>> {
   return runAction(() => callApi<FoodDetail>(`/foods/${seg(foodId)}`));
+}
+
+/** Searches USDA FoodData Central branded foods through the API. */
+export async function searchUsda(
+  query: string,
+  page = 1,
+): Promise<ActionResult<{ items: UsdaSearchResult[]; meta: PaginationMeta }>> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) {
+    return fail("Type at least 2 characters to search.", {
+      query: "Type at least 2 characters.",
+    });
+  }
+  return runAction(async () => {
+    const { data, meta } = await callApiWithMeta<UsdaSearchResult[]>(
+      "/usda/foods",
+      {
+        query: { query: trimmed, page, pageSize: 10 },
+      },
+    );
+    return {
+      items: data,
+      meta: meta ?? {
+        page,
+        pageSize: 10,
+        totalItems: data.length,
+        totalPages: 1,
+      },
+    };
+  });
 }

@@ -68,6 +68,19 @@ test("filter the catalog to USDA foods", async ({ page, user: _user }) => {
   await expect(page.getByText("Custom", { exact: true })).toHaveCount(0);
 });
 
+test("filter the catalog by USDA category", async ({ page, user: _user }) => {
+  await page.goto("/foods");
+  await page
+    .getByRole("combobox", { name: "Category" })
+    .selectOption({ label: "Milk" });
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/category=/);
+  await expect(page.getByRole("button", { name: "Whole Milk" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rolled Oats" })).toHaveCount(
+    0,
+  );
+});
+
 test("update your profile", async ({ page, user: _user }) => {
   await page.goto("/account");
   await page.getByLabel("First name").fill("Olive");

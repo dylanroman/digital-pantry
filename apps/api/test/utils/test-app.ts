@@ -44,8 +44,11 @@ export async function createTestApp(
   };
 }
 
+// `category` is USDA reference data loaded by a migration, so it's not reset.
 const TABLES = [
+  "pantry_food_note",
   "pantry_food",
+  "food_category",
   "food_nutrient",
   "pantry_invite",
   "pantry_member",

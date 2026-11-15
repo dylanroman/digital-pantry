@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v4): source of truth for the database design.
+    %% Digital Pantry ERD (v5): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -12,6 +12,9 @@ erDiagram
     %% v4: no nullable columns. Food is a supertype with exactly one subtype
     %%   row (UsdaFood or UserFood, matched on (food_id, source_type));
     %%   brand moved to FoodBrand. Optional data = a missing row, never NULL.
+    %% v5: USDA FoodData Central categories (Category + FoodCategory, at most
+    %%   one per food) and an optional note per pantry item (PantryFoodNote).
+    %%   Categories come only from USDA data; users can't create them.
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -49,6 +52,12 @@ erDiagram
         decimal quantity "DECIMAL(12,3), >= 0"
     }
 
+    PantryFoodNote {
+        uuid pantry_id PK, FK "with food_id -> PantryFood"
+        uuid food_id PK, FK
+        string note "1-500 characters"
+    }
+
     Food {
         uuid food_id PK
         string food_name
@@ -78,6 +87,16 @@ erDiagram
         uuid food_id PK, FK "one serving size per food"
         decimal amount "DECIMAL(10,3), > 0"
         uuid unit_id FK
+    }
+
+    FoodCategory {
+        uuid food_id PK, FK "one category per food"
+        uuid category_id FK
+    }
+
+    Category {
+        uuid category_id PK
+        string category_name UK "a USDA branded-food category"
     }
 
     Brand {
@@ -116,6 +135,9 @@ erDiagram
     User ||--o{ UserFood : "creates (created_by)"
     Food ||--o| FoodBrand : "has brand (optional)"
     Brand ||--o{ FoodBrand : "brands"
+    PantryFood ||--o| PantryFoodNote : "has note (optional)"
+    Food ||--o| FoodCategory : "has category (optional)"
+    Category ||--o{ FoodCategory : "categorizes"
     Food ||--o| ServingSize : "has (optional)"
     Unit ||--o{ ServingSize : "measures"
     Food ||--o{ FoodNutrient : "has"

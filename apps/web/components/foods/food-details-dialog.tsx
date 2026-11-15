@@ -107,6 +107,12 @@ function FoodDetailsBody({ foodId }: { foodId: string }) {
           <dd className="mt-1 font-medium">{food.brand?.brandName ?? "—"}</dd>
         </div>
         <div>
+          <dt className="text-muted-foreground">USDA category</dt>
+          <dd className="mt-1 font-medium">
+            {food.category?.categoryName ?? "—"}
+          </dd>
+        </div>
+        <div>
           <dt className="text-muted-foreground">Serving size</dt>
           <dd className="mt-1 font-medium">{serving ?? "—"}</dd>
         </div>

@@ -35,7 +35,7 @@ import { AddFoodDialog } from "./add-food-dialog";
 import { MembersPanel } from "./members-panel";
 import { PantryFoodCard } from "./pantry-food-card";
 import { PantrySettings } from "./pantry-settings";
-import { QuantityDialog } from "./quantity-dialog";
+import { EditItemDialog } from "./edit-item-dialog";
 import { SummaryCards, type FoodFilter } from "./summary-cards";
 
 type SortKey = "name-asc" | "name-desc" | "quantity-desc" | "quantity-asc";
@@ -62,6 +62,7 @@ export function PantryDashboard({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FoodFilter>("all");
   const [sort, setSort] = useState<SortKey>("name-asc");
+  const [categoryId, setCategoryId] = useState("");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [editing, setEditing] = useState<PantryFood | null>(null);
   const [details, setDetails] = useState<PantryFood | null>(null);
@@ -76,6 +77,19 @@ export function PantryDashboard({
     () => new Set(foods.map((f) => f.foodId)),
     [foods],
   );
+  // Category filter options: the USDA categories present in this pantry.
+  const pantryCategories = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const item of foods) {
+      if (item.food.category) {
+        byId.set(
+          item.food.category.categoryId,
+          item.food.category.categoryName,
+        );
+      }
+    }
+    return [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [foods]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -85,10 +99,15 @@ export function PantryDashboard({
         return false;
       if (filter === "custom" && item.food.sourceType !== "USER_DEFINED")
         return false;
+      if (categoryId && item.food.category?.categoryId !== categoryId) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.food.foodName.toLowerCase().includes(q) ||
-        (item.food.brand?.brandName.toLowerCase().includes(q) ?? false)
+        (item.food.brand?.brandName.toLowerCase().includes(q) ?? false) ||
+        (item.food.category?.categoryName.toLowerCase().includes(q) ?? false) ||
+        (item.notes?.toLowerCase().includes(q) ?? false)
       );
     });
     const byName = (a: PantryFood, b: PantryFood) =>
@@ -107,7 +126,7 @@ export function PantryDashboard({
           return byName(a, b);
       }
     });
-  }, [foods, query, filter, sort]);
+  }, [foods, query, filter, sort, categoryId]);
 
   function withBusy(item: PantryFood, fn: () => void) {
     setBusyId(item.foodId);
@@ -236,7 +255,7 @@ export function PantryDashboard({
                   <Input
                     type="search"
                     aria-label="Search this pantry"
-                    placeholder="Search by name or brand"
+                    placeholder="Search name, brand, category, or notes"
                     className="pl-9"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
@@ -252,6 +271,21 @@ export function PantryDashboard({
                     <option value="low-stock">Low stock</option>
                     <option value="usda">USDA foods</option>
                     <option value="custom">Custom foods</option>
+                  </NativeSelect>
+                  <NativeSelect
+                    aria-label="Category"
+
+                    value={categoryId}
+
+                    onChange={(e) => setCategoryId(e.target.value)}
+                  >
+                    <option value="">All categories</option>
+
+                    {pantryCategories.map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
                   </NativeSelect>
                   <NativeSelect
                     aria-label="Sort by"
@@ -275,6 +309,7 @@ export function PantryDashboard({
                     onClick={() => {
                       setQuery("");
                       setFilter("all");
+                      setCategoryId("");
                     }}
                   >
                     Clear filters
@@ -292,7 +327,7 @@ export function PantryDashboard({
                         busy={pending && busyId === item.foodId}
                         onIncrease={increase}
                         onDecrease={decrease}
-                        onEditQuantity={setEditing}
+                        onEdit={setEditing}
                         onRemove={(i) =>
                           setConfirm({ kind: "remove", item: i })
                         }
@@ -326,7 +361,7 @@ export function PantryDashboard({
         </aside>
       </div>
 
-      <QuantityDialog
+      <EditItemDialog
         pantryId={pantry.pantryId}
         item={editing}
         onClose={() => setEditing(null)}

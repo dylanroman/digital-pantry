@@ -2,19 +2,14 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
-  BadGatewayException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 
 import { FoodSourceType, type Prisma } from "../../../generated/prisma/client";
 import { isPrismaError, PrismaErrorCode } from "../../../prisma/prisma-errors";
 import { PrismaService } from "../../../prisma/prisma.service";
-import {
-  FdcClient,
-  UsdaImportDisabledError,
-  UsdaUnavailableError,
-} from "./fdc.client";
+import { FdcClient } from "./fdc.client";
+import { toUsdaHttpError } from "./usda-errors";
 import { mapFdcFood, type UsdaFoodImport } from "./usda-food.mapper";
 
 type Tx = Prisma.TransactionClient;
@@ -75,20 +70,10 @@ export class UsdaFoodsService {
     try {
       fdcFood = await this.fdc.getFood(fdcId);
     } catch (error) {
-      if (error instanceof UsdaImportDisabledError) {
-        throw new ServiceUnavailableException({
-          code: "USDA_IMPORT_DISABLED",
-          message:
-            "This food isn't in the database and importing from USDA is not configured",
-        });
-      }
-      if (error instanceof UsdaUnavailableError) {
-        throw new BadGatewayException({
-          code: "USDA_UNAVAILABLE",
-          message: error.message,
-        });
-      }
-      throw error;
+      throw toUsdaHttpError(
+        error,
+        "This food isn't in the database and importing from USDA is not configured",
+      );
     }
     if (!fdcFood) {
       throw new NotFoundException("No USDA food with that fdcId");
@@ -106,6 +91,9 @@ export class UsdaFoodsService {
   private async writeFood(tx: Tx, plan: UsdaFoodImport): Promise<string> {
     const brandId = plan.brandName
       ? await this.findOrCreateBrand(tx, plan.brandName)
+      : null;
+    const categoryId = plan.categoryName
+      ? await this.findOrCreateCategory(tx, plan.categoryName)
       : null;
     const servingUnitId = plan.serving
       ? await this.findOrCreateUnit(tx, plan.serving.unitName)
@@ -128,6 +116,7 @@ export class UsdaFoodsService {
         foodName: plan.foodName,
         usdaFood: { create: { fdcId: plan.fdcId, lastSyncedAt: new Date() } },
         foodBrand: brandId ? { create: { brandId } } : undefined,
+        foodCategory: categoryId ? { create: { categoryId } } : undefined,
         servingSize:
           plan.serving && servingUnitId
             ? { create: { amount: plan.serving.amount, unitId: servingUnitId } }
@@ -153,6 +142,29 @@ export class UsdaFoodsService {
       select: { brandId: true },
     });
     return created.brandId;
+  }
+
+  /**
+   * USDA categories are matched case-insensitively. A USDA category we don't
+   * have yet (rarely used ones aren't preloaded) is added, so every category
+   * still comes from USDA.
+   */
+  private async findOrCreateCategory(
+    tx: Tx,
+    categoryName: string,
+  ): Promise<string> {
+    const existing = await tx.category.findFirst({
+      where: { categoryName: { equals: categoryName, mode: "insensitive" } },
+      select: { categoryId: true },
+    });
+    if (existing) return existing.categoryId;
+    const created = await tx.category.upsert({
+      where: { categoryName },
+      create: { categoryName },
+      update: {},
+      select: { categoryId: true },
+    });
+    return created.categoryId;
   }
 
   private async findOrCreateUnit(tx: Tx, unitName: string): Promise<string> {

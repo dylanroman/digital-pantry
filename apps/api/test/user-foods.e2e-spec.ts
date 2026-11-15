@@ -52,6 +52,7 @@ describe("User-defined foods (e2e)", () => {
         fdcId: null,
         foodName: "Leftover Chili",
         brand: null,
+        category: null,
         servingSize: null,
         servingSizeUnit: null,
         lastSyncedAt: null,

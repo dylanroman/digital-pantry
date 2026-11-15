@@ -1,0 +1,754 @@
+{
+  "source": "USDA FoodData Central, Branded Foods CSV (branded_food.branded_food_category)",
+  "dataset": "FoodData_Central_branded_food_csv_2026-10-29",
+  "minFoods": 100,
+  "totalFoods": 2010212,
+  "uncategorizedFoods": 10831,
+  "coverage": 0.99843,
+  "categories": [
+    {
+      "name": "Alcohol",
+      "foods": 3783
+    },
+    {
+      "name": "All Noodles",
+      "foods": 4221
+    },
+    {
+      "name": "Baby/Infant - Foods/Beverages",
+      "foods": 414
+    },
+    {
+      "name": "Bacon, Sausages & Ribs",
+      "foods": 6737
+    },
+    {
+      "name": "Baking",
+      "foods": 106
+    },
+    {
+      "name": "Baking Additives & Extracts",
+      "foods": 3787
+    },
+    {
+      "name": "Baking Decorations & Dessert Toppings",
+      "foods": 17438
+    },
+    {
+      "name": "Baking/Cooking Mixes/Supplies",
+      "foods": 6202
+    },
+    {
+      "name": "Biscuits/Cookies",
+      "foods": 11199
+    },
+    {
+      "name": "Biscuits/Cookies (Shelf Stable)",
+      "foods": 1048
+    },
+    {
+      "name": "Bread",
+      "foods": 4826
+    },
+    {
+      "name": "Bread (Frozen)",
+      "foods": 215
+    },
+    {
+      "name": "Bread & Muffin Mixes",
+      "foods": 4903
+    },
+    {
+      "name": "Bread/Bakery Products Variety Packs",
+      "foods": 319
+    },
+    {
+      "name": "Breads & Buns",
+      "foods": 46923
+    },
+    {
+      "name": "Breakfast Drinks",
+      "foods": 430
+    },
+    {
+      "name": "Breakfast Sandwiches, Biscuits & Meals",
+      "foods": 1134
+    },
+    {
+      "name": "Butter & Spread",
+      "foods": 8311
+    },
+    {
+      "name": "Butter/Butter Substitutes",
+      "foods": 352
+    },
+    {
+      "name": "Cake, Cookie & Cupcake Mixes",
+      "foods": 14624
+    },
+    {
+      "name": "Cakes - Sweet (Frozen)",
+      "foods": 156
+    },
+    {
+      "name": "Cakes, Cupcakes, Snack Cakes",
+      "foods": 37584
+    },
+    {
+      "name": "Candy",
+      "foods": 88810
+    },
+    {
+      "name": "Canned & Bottled Beans",
+      "foods": 14892
+    },
+    {
+      "name": "Canned Condensed Soup",
+      "foods": 4340
+    },
+    {
+      "name": "Canned Fruit",
+      "foods": 15031
+    },
+    {
+      "name": "Canned Meat",
+      "foods": 3564
+    },
+    {
+      "name": "Canned Seafood",
+      "foods": 5635
+    },
+    {
+      "name": "Canned Soup",
+      "foods": 10700
+    },
+    {
+      "name": "Canned Tuna",
+      "foods": 4781
+    },
+    {
+      "name": "Canned Vegetables",
+      "foods": 20523
+    },
+    {
+      "name": "Cereal",
+      "foods": 36411
+    },
+    {
+      "name": "Cereal/Muesli Bars",
+      "foods": 469
+    },
+    {
+      "name": "Cereals Products - Ready to Eat (Shelf Stable)",
+      "foods": 512
+    },
+    {
+      "name": "Cheese",
+      "foods": 80757
+    },
+    {
+      "name": "Cheese/Cheese Substitutes",
+      "foods": 885
+    },
+    {
+      "name": "Chewing Gum & Mints",
+      "foods": 6492
+    },
+    {
+      "name": "Chicken - Prepared/Processed",
+      "foods": 114
+    },
+    {
+      "name": "Chili & Stew",
+      "foods": 5295
+    },
+    {
+      "name": "Chips, Pretzels & Snacks",
+      "foods": 50638
+    },
+    {
+      "name": "Chips/Crisps/Snack Mixes - Natural/Extruded (Shelf Stable)",
+      "foods": 322
+    },
+    {
+      "name": "Chocolate",
+      "foods": 41448
+    },
+    {
+      "name": "Coffee",
+      "foods": 1660
+    },
+    {
+      "name": "Coffee/Tea/Substitutes",
+      "foods": 380
+    },
+    {
+      "name": "Confectionery Products",
+      "foods": 2155
+    },
+    {
+      "name": "Cooked & Prepared",
+      "foods": 5225
+    },
+    {
+      "name": "Cookies & Biscuits",
+      "foods": 53275
+    },
+    {
+      "name": "Crackers & Biscotti",
+      "foods": 17264
+    },
+    {
+      "name": "Cream",
+      "foods": 7761
+    },
+    {
+      "name": "Cream/Cream Substitutes",
+      "foods": 436
+    },
+    {
+      "name": "Croissants, Sweet Rolls, Muffins & Other Pastries",
+      "foods": 11647
+    },
+    {
+      "name": "Crusts & Dough",
+      "foods": 6353
+    },
+    {
+      "name": "Deli Salads",
+      "foods": 5241
+    },
+    {
+      "name": "Desserts/Dessert Sauces/Toppings",
+      "foods": 2651
+    },
+    {
+      "name": "Dips & Salsa",
+      "foods": 30255
+    },
+    {
+      "name": "Dough Based Products / Meals",
+      "foods": 4137
+    },
+    {
+      "name": "Eggs & Egg Substitutes",
+      "foods": 3632
+    },
+    {
+      "name": "Eggs/Eggs Substitutes",
+      "foods": 127
+    },
+    {
+      "name": "Energy, Protein & Muscle Recovery Drinks",
+      "foods": 10488
+    },
+    {
+      "name": "Entrees, Sides & Small Meals",
+      "foods": 6210
+    },
+    {
+      "name": "Fats Edible",
+      "foods": 103
+    },
+    {
+      "name": "Fish - Prepared/Processed",
+      "foods": 413
+    },
+    {
+      "name": "Fish - Unprepared/Unprocessed",
+      "foods": 1636
+    },
+    {
+      "name": "Fish & Seafood",
+      "foods": 5040
+    },
+    {
+      "name": "Flavored Rice Dishes",
+      "foods": 3715
+    },
+    {
+      "name": "Flavored Snack Crackers",
+      "foods": 3176
+    },
+    {
+      "name": "Flours & Corn Meal",
+      "foods": 6003
+    },
+    {
+      "name": "French Fries, Potatoes & Onion Rings",
+      "foods": 4264
+    },
+    {
+      "name": "Frozen Appetizers & Hors D'oeuvres",
+      "foods": 21962
+    },
+    {
+      "name": "Frozen Bacon, Sausages & Ribs",
+      "foods": 1881
+    },
+    {
+      "name": "Frozen Bread & Dough",
+      "foods": 4961
+    },
+    {
+      "name": "Frozen Breakfast Sandwiches, Biscuits & Meals",
+      "foods": 4788
+    },
+    {
+      "name": "Frozen Dinners & Entrees",
+      "foods": 26375
+    },
+    {
+      "name": "Frozen Fish & Seafood",
+      "foods": 16833
+    },
+    {
+      "name": "Frozen Fish/Seafood",
+      "foods": 104
+    },
+    {
+      "name": "Frozen Fruit & Fruit Juice Concentrates",
+      "foods": 11180
+    },
+    {
+      "name": "Frozen Pancakes, Waffles, French Toast & Crepes",
+      "foods": 4583
+    },
+    {
+      "name": "Frozen Patties and Burgers",
+      "foods": 5311
+    },
+    {
+      "name": "Frozen Poultry, Chicken & Turkey",
+      "foods": 1814
+    },
+    {
+      "name": "Frozen Prepared Sides",
+      "foods": 3836
+    },
+    {
+      "name": "Frozen Sausages, Hotdogs & Brats",
+      "foods": 1125
+    },
+    {
+      "name": "Frozen Vegetables",
+      "foods": 20839
+    },
+    {
+      "name": "Fruit - Prepared/Processed",
+      "foods": 2367
+    },
+    {
+      "name": "Fruit - Prepared/Processed (Shelf Stable)",
+      "foods": 194
+    },
+    {
+      "name": "Fruit & Vegetable Juice, Nectars & Fruit Drinks",
+      "foods": 41036
+    },
+    {
+      "name": "Fruit/Nuts/Seeds Combination",
+      "foods": 121
+    },
+    {
+      "name": "Gelatin, Gels, Pectins & Desserts",
+      "foods": 4021
+    },
+    {
+      "name": "Grain Based Products / Meals",
+      "foods": 730
+    },
+    {
+      "name": "Grains/Flour",
+      "foods": 1087
+    },
+    {
+      "name": "Granulated, Brown & Powdered Sugar",
+      "foods": 8369
+    },
+    {
+      "name": "Gravy Mix",
+      "foods": 3704
+    },
+    {
+      "name": "Green Supplements",
+      "foods": 143
+    },
+    {
+      "name": "Health Care",
+      "foods": 321
+    },
+    {
+      "name": "Herbs & Spices",
+      "foods": 8097
+    },
+    {
+      "name": "Herbs/Spices/Extracts",
+      "foods": 1336
+    },
+    {
+      "name": "Honey",
+      "foods": 5384
+    },
+    {
+      "name": "Ice Cream & Frozen Yogurt",
+      "foods": 60617
+    },
+    {
+      "name": "Iced & Bottle Tea",
+      "foods": 9357
+    },
+    {
+      "name": "Jam, Jelly & Fruit Spreads",
+      "foods": 13277
+    },
+    {
+      "name": "Ketchup, Mustard, BBQ & Cheese Sauce",
+      "foods": 29427
+    },
+    {
+      "name": "Liquid Water Enhancer",
+      "foods": 3268
+    },
+    {
+      "name": "Lunch Snacks & Combinations",
+      "foods": 3912
+    },
+    {
+      "name": "Meal Replacement Supplements",
+      "foods": 828
+    },
+    {
+      "name": "Meat/Poultry/Other Animals - Prepared/Processed",
+      "foods": 19900
+    },
+    {
+      "name": "Meat/Poultry/Other Animals - Unprepared/Unprocessed",
+      "foods": 5965
+    },
+    {
+      "name": "Meat/Poultry/Other Animals Sausages - Prepared/Processed",
+      "foods": 2615
+    },
+    {
+      "name": "Mexican Dinner Mixes",
+      "foods": 7228
+    },
+    {
+      "name": "Milk",
+      "foods": 22547
+    },
+    {
+      "name": "Milk Additives",
+      "foods": 8983
+    },
+    {
+      "name": "Milk/Milk Substitutes",
+      "foods": 2497
+    },
+    {
+      "name": "Miscellanious",
+      "foods": 187
+    },
+    {
+      "name": "Non Alcoholic Beverages - Not Ready to Drink",
+      "foods": 1004
+    },
+    {
+      "name": "Non Alcoholic Beverages - Ready to Drink",
+      "foods": 11293
+    },
+    {
+      "name": "Nut & Seed Butters",
+      "foods": 12225
+    },
+    {
+      "name": "Nuts/Seeds - Prepared/Processed",
+      "foods": 736
+    },
+    {
+      "name": "Oils Edible",
+      "foods": 810
+    },
+    {
+      "name": "Oriental, Mexican & Ethnic Sauces",
+      "foods": 14988
+    },
+    {
+      "name": "Other Condiments",
+      "foods": 2456
+    },
+    {
+      "name": "Other Cooking Sauces",
+      "foods": 8867
+    },
+    {
+      "name": "Other Deli",
+      "foods": 11716
+    },
+    {
+      "name": "Other Drinks",
+      "foods": 19715
+    },
+    {
+      "name": "Other Frozen Desserts",
+      "foods": 8186
+    },
+    {
+      "name": "Other Frozen Meats",
+      "foods": 733
+    },
+    {
+      "name": "Other Grains & Seeds",
+      "foods": 5055
+    },
+    {
+      "name": "Other Meats",
+      "foods": 9024
+    },
+    {
+      "name": "Other Snacks",
+      "foods": 31764
+    },
+    {
+      "name": "Other Soups",
+      "foods": 13293
+    },
+    {
+      "name": "Pancakes, Waffles, French Toast & Crepes",
+      "foods": 634
+    },
+    {
+      "name": "Pasta by Shape & Type",
+      "foods": 31089
+    },
+    {
+      "name": "Pasta Dinners",
+      "foods": 7221
+    },
+    {
+      "name": "Pasta/Noodles",
+      "foods": 1007
+    },
+    {
+      "name": "Pastry Shells & Fillings",
+      "foods": 2312
+    },
+    {
+      "name": "Pepperoni, Salami & Cold Cuts",
+      "foods": 20735
+    },
+    {
+      "name": "Pickles, Olives, Peppers & Relishes",
+      "foods": 44203
+    },
+    {
+      "name": "Pickles/Relishes/Chutneys/Olives",
+      "foods": 716
+    },
+    {
+      "name": "Pies/Pastries - Sweet (Shelf Stable)",
+      "foods": 216
+    },
+    {
+      "name": "Pizza",
+      "foods": 17151
+    },
+    {
+      "name": "Pizza Mixes & Other Dry Dinners",
+      "foods": 2338
+    },
+    {
+      "name": "Plant Based Milk",
+      "foods": 8054
+    },
+    {
+      "name": "Plant Based Water",
+      "foods": 2914
+    },
+    {
+      "name": "Popcorn, Peanuts, Seeds & Related Snacks",
+      "foods": 91579
+    },
+    {
+      "name": "Poultry, Chicken & Turkey",
+      "foods": 3082
+    },
+    {
+      "name": "Powdered Drinks",
+      "foods": 18532
+    },
+    {
+      "name": "Pre-Packaged Fruit & Vegetables",
+      "foods": 26161
+    },
+    {
+      "name": "Prepared Pasta & Pizza Sauces",
+      "foods": 16538
+    },
+    {
+      "name": "Prepared Soups",
+      "foods": 8864
+    },
+    {
+      "name": "Prepared Subs & Sandwiches",
+      "foods": 3830
+    },
+    {
+      "name": "Prepared Wraps and Burittos",
+      "foods": 2355
+    },
+    {
+      "name": "Prepared/Preserved Foods Variety Packs",
+      "foods": 608
+    },
+    {
+      "name": "Processed Cereal Products",
+      "foods": 13398
+    },
+    {
+      "name": "Puddings & Custards",
+      "foods": 5484
+    },
+    {
+      "name": "Ready-Made Combination Meals",
+      "foods": 1249
+    },
+    {
+      "name": "Rice",
+      "foods": 8730
+    },
+    {
+      "name": "Salad Dressing & Mayonnaise",
+      "foods": 27505
+    },
+    {
+      "name": "Sandwiches/Filled Rolls/Wraps",
+      "foods": 2243
+    },
+    {
+      "name": "Sauces/Spreads/Dips/Condiments",
+      "foods": 6506
+    },
+    {
+      "name": "Sausages, Hotdogs & Brats",
+      "foods": 18778
+    },
+    {
+      "name": "Savoury Bakery Products",
+      "foods": 4689
+    },
+    {
+      "name": "Seasoning Mixes, Salts, Marinades & Tenderizers",
+      "foods": 34230
+    },
+    {
+      "name": "Seasonings/Preservatives/Extracts Variety Packs",
+      "foods": 114
+    },
+    {
+      "name": "Shellfish Unprepared/Unprocessed",
+      "foods": 1477
+    },
+    {
+      "name": "Snack, Energy & Granola Bars",
+      "foods": 39829
+    },
+    {
+      "name": "Snacks",
+      "foods": 9572
+    },
+    {
+      "name": "Soda",
+      "foods": 32903
+    },
+    {
+      "name": "Specialty Formula Supplements",
+      "foods": 1155
+    },
+    {
+      "name": "Sport Drinks",
+      "foods": 3321
+    },
+    {
+      "name": "Stuffing",
+      "foods": 1477
+    },
+    {
+      "name": "Sugars/Sugar Substitute Products",
+      "foods": 125
+    },
+    {
+      "name": "Sushi",
+      "foods": 1571
+    },
+    {
+      "name": "Sweet Bakery Products",
+      "foods": 3845
+    },
+    {
+      "name": "Sweet Spreads",
+      "foods": 423
+    },
+    {
+      "name": "Syrups & Molasses",
+      "foods": 8359
+    },
+    {
+      "name": "Tea and Infusions/Tisanes",
+      "foods": 118
+    },
+    {
+      "name": "Tea Bags",
+      "foods": 6665
+    },
+    {
+      "name": "Tomatoes",
+      "foods": 14510
+    },
+    {
+      "name": "Vegetable & Cooking Oils",
+      "foods": 18337
+    },
+    {
+      "name": "Vegetable and Lentil Mixes",
+      "foods": 8018
+    },
+    {
+      "name": "Vegetable Based Products / Meals",
+      "foods": 2771
+    },
+    {
+      "name": "Vegetable Based Products / Meals - Not Ready to Eat (Frozen)",
+      "foods": 227
+    },
+    {
+      "name": "Vegetables - Prepared/Processed",
+      "foods": 7827
+    },
+    {
+      "name": "Vegetarian Frozen Meats",
+      "foods": 1412
+    },
+    {
+      "name": "Water",
+      "foods": 26274
+    },
+    {
+      "name": "Weight Control",
+      "foods": 462
+    },
+    {
+      "name": "Wholesome Snacks",
+      "foods": 26908
+    },
+    {
+      "name": "Yogurt",
+      "foods": 36563
+    },
+    {
+      "name": "Yogurt/Yogurt Substitutes",
+      "foods": 4467
+    }
+  ]
+}

@@ -72,6 +72,9 @@ export class FoodsService {
           sourceType: query.sourceType,
           userFood: query.mine ? { createdBy: userId } : undefined,
           foodBrand: query.brandId ? { brandId: query.brandId } : undefined,
+          foodCategory: query.categoryId
+            ? { categoryId: query.categoryId }
+            : undefined,
           servingSize: query.unitId ? { unitId: query.unitId } : undefined,
           usdaFood: query.fdcId ? { fdcId: query.fdcId } : undefined,
         },
@@ -106,6 +109,7 @@ export class FoodsService {
     assertServingSizePair(servingSize, servingSizeUnit);
     await this.assertReferencesExist({
       brandId: dto.brandId ?? null,
+      categoryId: dto.categoryId ?? null,
       servingSizeUnit,
       nutrients: dto.nutrients,
     });
@@ -119,6 +123,9 @@ export class FoodsService {
         userFood: { create: { createdBy: userId } },
         foodBrand: dto.brandId
           ? { create: { brandId: dto.brandId } }
+          : undefined,
+        foodCategory: dto.categoryId
+          ? { create: { categoryId: dto.categoryId } }
           : undefined,
         servingSize:
           servingSize !== null && servingSizeUnit !== null
@@ -154,6 +161,7 @@ export class FoodsService {
     assertServingSizePair(servingSize, servingSizeUnit);
     await this.assertReferencesExist({
       brandId: dto.brandId ?? null,
+      categoryId: dto.categoryId ?? null,
       servingSizeUnit: dto.servingSizeUnitId ?? null,
       nutrients: dto.nutrients,
     });
@@ -163,6 +171,15 @@ export class FoodsService {
         await tx.food.update({
           where: { foodId },
           data: { foodName: dto.foodName },
+        });
+      }
+      if (dto.categoryId === null) {
+        await tx.foodCategory.deleteMany({ where: { foodId } });
+      } else if (dto.categoryId !== undefined) {
+        await tx.foodCategory.upsert({
+          where: { foodId },
+          create: { foodId, categoryId: dto.categoryId },
+          update: { categoryId: dto.categoryId },
         });
       }
       if (dto.brandId === null) {
@@ -253,6 +270,7 @@ export class FoodsService {
 
   private async assertReferencesExist(refs: {
     brandId: string | null;
+    categoryId: string | null;
     servingSizeUnit: string | null;
     nutrients?: FoodNutrientInputDto[];
   }): Promise<void> {
@@ -262,6 +280,13 @@ export class FoodsService {
         select: { brandId: true },
       });
       if (!brand) throw new NotFoundException("Brand not found");
+    }
+    if (refs.categoryId) {
+      const category = await this.prisma.category.findUnique({
+        where: { categoryId: refs.categoryId },
+        select: { categoryId: true },
+      });
+      if (!category) throw new NotFoundException("Category not found");
     }
     if (refs.servingSizeUnit) {
       const unit = await this.prisma.unit.findUnique({
