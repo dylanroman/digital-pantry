@@ -4,17 +4,18 @@ The Next.js front end for the [Digital Pantry API](../api/README.md). It's a sep
 
 ## Features
 
-| Area             | What you can do                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account          | Sign up, log in, log out. Edit your first and last name.                                                                                                                                                                                                                                                                                                                                                                                  |
-| Pantries         | See the pantries you own or belong to, with member and food counts. Create pantries. Accept or decline pending invites.                                                                                                                                                                                                                                                                                                                   |
-| Pantry dashboard | Summary cards (foods, low stock, members). Search (name, brand, category, notes), filter (low stock, USDA, custom, USDA category) and sort foods. Each food shows its brand, source, category, serving size and note.                                                                                                                                                                                                                     |
-| Quantities       | **+** adds one. **−** uses one through the API's consume endpoint; using the last of a food asks first, then removes it. **Edit** (or click the quantity) to set an exact decimal value and the item's note.                                                                                                                                                                                                                              |
-| Adding foods     | **USDA search** (the default): search USDA FoodData Central's branded foods, see each hit's brand, category and serving, and add it; the API imports it the first time. Hits already in the database say **In catalog**. You can also add by **FoodData Central ID**, pick from **My catalog**, or create a **custom** food (brand, category, serving size, nutrients). Set the quantity and an optional note once for whichever you add. |
-| Food details     | Nutrition per serving, brand, USDA category, serving size, FDC ID and import date.                                                                                                                                                                                                                                                                                                                                                        |
-| Members (owner)  | Invite by email, revoke pending invites, remove members, rename or delete the pantry.                                                                                                                                                                                                                                                                                                                                                     |
-| Members (member) | See who's in the pantry, manage its foods, leave the pantry.                                                                                                                                                                                                                                                                                                                                                                              |
-| Foods            | Browse and search the catalog (all, created by me, USDA), filtered by USDA category. Create, edit (including category and nutrients) and delete your custom foods.                                                                                                                                                                                                                                                                        |
+| Area             | What you can do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account          | Sign up, log in, log out. Edit your first and last name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Pantries         | See the pantries you own or belong to, with member and food counts. Create pantries. Accept or decline pending invites.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Pantry dashboard | Summary cards (foods, low stock, members). Search (name, brand, category, notes), filter (low stock, USDA, custom, USDA category) and sort foods. Each food shows its brand, source, category, serving size and note.                                                                                                                                                                                                                                                                                                         |
+| Quantities       | **+** adds one. **−** uses one through the API's consume endpoint; using the last of a food asks first, then removes it. **Edit** (or click the quantity) to set an exact decimal value and the item's note.                                                                                                                                                                                                                                                                                                                  |
+| Adding foods     | **USDA search** (the default): search USDA FoodData Central's branded foods, see each hit's brand, category and serving, and add it; the API imports it the first time. Hits already in the database say **In catalog**. **Barcode**: scan with the camera, scan a photo, or type the number under the bars. You can also add by **FoodData Central ID**, pick from **My catalog**, or create a **custom** food (brand, category, serving size, nutrients). Set the quantity and an optional note once for whichever you add. |
+| Receipts         | **Scan receipt** on a pantry: take or choose a photo; it's read **on your device** with Tesseract.js (the photo is never uploaded). Item lines are matched to foods (remembered matches, printed UPCs, your catalog, then USDA) and shown for review: change a match, search for another, set quantities, skip lines. **Add N items** adds them all, adding to quantities already in the pantry. Confirmed lines are remembered for next time. You can also type or paste receipt lines.                                      |
+| Food details     | Nutrition per serving, brand, USDA category, serving size, FDC ID and import date.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Members (owner)  | Invite by email, revoke pending invites, remove members, rename or delete the pantry.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Members (member) | See who's in the pantry, manage its foods, leave the pantry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Foods            | Browse and search the catalog (all, created by me, USDA), filtered by USDA category. Create, edit (including category and nutrients) and delete your custom foods.                                                                                                                                                                                                                                                                                                                                                            |
 
 Categories are USDA FoodData Central's branded-food categories, loaded by the API; you can't make up your own. Pantry items have no expiration dates.
 
@@ -45,6 +46,7 @@ apps/web/
 │   ├── (app)/                          Signed-in area (header + nav)
 │   │   ├── pantries/                   Pantry list, invites
 │   │   ├── pantries/[pantryId]/        Pantry dashboard
+│   │   ├── pantries/[pantryId]/receipt Receipt scanning
 │   │   ├── foods/                      Catalog + custom foods
 │   │   └── account/                    Profile
 │   ├── auth/expired/route.ts           Clears a rejected session cookie
@@ -55,7 +57,11 @@ apps/web/
 │   ├── api/                            API client (server-only), types, errors
 │   ├── actions/                        Server Actions (auth, pantries, foods, account)
 │   ├── auth/                           Session cookie + redirect rules
+│   ├── receipt/parse.ts                Receipt text -> item lines (tested)
+│   ├── receipt/ocr.ts                  On-device OCR (Tesseract.js)
+│   ├── barcode.ts                      Barcode scanning (ZXing)
 │   └── decimal.ts                      Exact quantity math
+├── scripts/copy-tesseract-assets.mjs   Copies OCR files into public/tesseract
 ├── e2e/                                Playwright browser tests
 └── proxy.ts                            Optimistic route protection
 ```
@@ -79,24 +85,34 @@ Open <http://localhost:3000>, create an account, and add a pantry.
 | --------- | ----------------------- | -------------------------------------------------------------------- |
 | `API_URL` | `http://localhost:4000` | Base URL of the Digital Pantry API. Read only by the Next.js server. |
 
-USDA search, and adding a USDA food that isn't in the database yet, need `FDC_API_KEY` in the API (see the API README). Without it, search shows an error, but foods already in the database, such as the seeded sample foods (IDs `9000001`–`9000008`), can still be added from **My catalog** or by ID. Searches run when you press Enter or **Search** (not on every keystroke), to save the key's USDA quota.
+**For the best results, load the local USDA copy** in the API (`pnpm --filter api db:load-usda <zip>`, see the API README). Then USDA search, barcode lookup and receipt matching run against Postgres, with no USDA rate limits. Without it, search and barcode lookup use the live USDA API and need `FDC_API_KEY`, and receipts only match foods already in the database. `FDC_API_KEY` also gives imported foods their nutrition; with the copy but no key, foods are added without nutrients.
+
+Searches run when you press Enter or **Search** (not on every keystroke).
+
+### Scanning on a phone
+
+The camera and file inputs work on phones, but browsers only allow **live camera** scanning on a secure origin (HTTPS or `localhost`). Opening the dev server by LAN IP (`http://192.168.x.x:3000`) still lets you **scan a photo** and **take a receipt photo**, since those use the phone's normal photo picker. For live barcode scanning on a phone, use HTTPS, e.g. `pnpm --filter web exec next dev --experimental-https`.
+
+Receipt OCR runs in the browser with [Tesseract.js](https://github.com/naptha/tesseract.js). Its worker, WebAssembly engine and English data (about 15 MB, cached by the browser after the first scan) are copied from `node_modules` into `public/tesseract` by `scripts/copy-tesseract-assets.mjs`, which runs before `dev` and `build`. Nothing is fetched from a CDN. Barcodes are read with [ZXing](https://github.com/zxing-js/browser) (UPC-A, UPC-E, EAN-13, EAN-8).
+
+Tips for good receipt photos: lay the receipt flat, use even light, fill the frame with the item lines, and take two photos of a long receipt. If a line is misread, fix it under **Receipt text** and choose **Match again**.
 
 ## Scripts
 
-| Command                                | What it does                                                 |
-| -------------------------------------- | ------------------------------------------------------------ |
-| `pnpm --filter web dev`                | Dev server on port 3000                                      |
-| `pnpm --filter web build` / `start`    | Production build / server                                    |
-| `pnpm --filter web lint`               | ESLint (Next.js rules)                                       |
-| `pnpm --filter web check-types`        | Route types + `tsc`                                          |
-| `pnpm --filter web test`               | Unit tests (Vitest): decimals, redirects, API client, errors |
-| `pnpm turbo run test:e2e --filter=web` | Browser tests (Playwright). Builds both apps first           |
+| Command                                | What it does                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| `pnpm --filter web dev`                | Dev server on port 3000                                                       |
+| `pnpm --filter web build` / `start`    | Production build / server                                                     |
+| `pnpm --filter web lint`               | ESLint (Next.js rules)                                                        |
+| `pnpm --filter web check-types`        | Route types + `tsc`                                                           |
+| `pnpm --filter web test`               | Unit tests (Vitest): decimals, redirects, API client, errors, receipt parsing |
+| `pnpm turbo run test:e2e --filter=web` | Browser tests (Playwright). Builds both apps first                            |
 
 ### Browser tests
 
-[`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed.
+[`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads a 14-row sample of USDA's bulk download as its local copy.
 
-The suite has 17 tests covering:
+The suite has 20 tests covering:
 
 - sign-up, login, logout, and the redirect back to the page you wanted
 - API validation errors and expired sessions
@@ -105,6 +121,9 @@ The suite has 17 tests covering:
 - +/− quantities, editing the quantity and note (and clearing the note), and using the last of a food
 - nutrition details, filters (source and category), search over notes, and rename/delete
 - filtering the Foods catalog by USDA category
+- adding by barcode number (unknown, invalid and found barcodes)
+- receipts: pasting lines, matching, searching for a different food, skipping lines, quantities, adding, and the remembered match plus "In pantry: 2 → 3" on the next scan
+- **real OCR**: a rendered receipt image is read by Tesseract.js in the browser and matched
 - invites (accept, revoke, leave) and the not-found page
 - creating, editing and deleting custom foods, and editing your profile
 

@@ -29,6 +29,7 @@ import {
 } from "../../common/swagger/api-responses.decorator";
 import {
   AddPantryFoodDto,
+  BulkAddPantryFoodsDto,
   ConsumePantryFoodDto,
   ConsumeResultDto,
   ListPantryFoodsQueryDto,
@@ -58,6 +59,26 @@ export class PantryFoodsController {
     @Query() query: ListPantryFoodsQueryDto,
   ): Promise<Paginated<PantryFoodDto>> {
     return this.foods.list(user.userId, pantryId, query);
+  }
+
+  @Post("bulk")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Add several foods at once (e.g. from a receipt). Amounts are added to foods already in the pantry. Any member.",
+  })
+  @ApiEnvelopeResponse(PantryFoodDto, { isArray: true })
+  @ApiErrorResponses(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    HttpStatus.BAD_GATEWAY,
+    HttpStatus.SERVICE_UNAVAILABLE,
+  )
+  addMany(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Body() dto: BulkAddPantryFoodsDto,
+  ): Promise<PantryFoodDto[]> {
+    return this.foods.addMany(user.userId, pantryId, dto);
   }
 
   @Post()

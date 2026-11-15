@@ -134,6 +134,29 @@ export interface UsdaSearchResult {
   foodId: string | null;
 }
 
+export type ReceiptMatchReason =
+  "remembered" | "barcode" | "catalog" | "search";
+
+/** A food a receipt line might be. Add by foodId, or by fdcId if not imported. */
+export interface ReceiptCandidate {
+  foodId: string | null;
+  fdcId: number | null;
+  sourceType: FoodSourceType;
+  foodName: string;
+  brandName: string | null;
+  categoryName: string | null;
+  servingSize: string | null;
+  servingSizeUnit: string | null;
+  reason: ReceiptMatchReason;
+}
+
+export interface ReceiptLineMatch {
+  text: string;
+  /** The searched text, abbreviations expanded. */
+  expanded: string;
+  candidates: ReceiptCandidate[];
+}
+
 export interface ConsumeResult {
   pantryId: string;
   foodId: string;

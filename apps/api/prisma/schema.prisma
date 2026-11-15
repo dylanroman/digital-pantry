@@ -57,6 +57,7 @@ model User {
   receivedInvites PantryInvite[] @relation("PantryInviteInvitee")
   sentInvites     PantryInvite[] @relation("PantryInviteInviter")
   createdFoods    UserFood[]
+  receiptMatches  ReceiptLineMatch[]
 
   @@map("user")
 }
@@ -160,6 +161,7 @@ model Food {
   servingSize  ServingSize?
   pantries     PantryFood[]
   nutrients    FoodNutrient[]
+  receiptLines ReceiptLineMatch[]
 
   @@unique([foodId, sourceType])
   @@index([foodName])
@@ -230,6 +232,7 @@ model Category {
   categoryName String @unique @map("category_name")
 
   foodCategories FoodCategory[]
+  fdcProducts    FdcProductCategory[]
 
   @@map("category")
 }
@@ -295,4 +298,90 @@ model Unit {
 
   @@index([unitName])
   @@map("unit")
+}
+
+// ---------------------------------------------------------------------------
+// Local copy of USDA FoodData Central's branded foods (about 2 million rows),
+// loaded from USDA's bulk download with `pnpm db:load-usda`. It powers fuzzy
+// search, barcode lookup and receipt matching without calling the USDA API.
+// It's reference data: a product becomes a `food` (UsdaFood) only when
+// someone adds it to a pantry. Optional fields live in 1:0..1 tables, so
+// there are still no nullable columns. Fuzzy search uses the materialized
+// view fdc_product_search (pg_trgm), created in the migration.
+// ---------------------------------------------------------------------------
+
+/// FdcProduct: one USDA FoodData Central branded food (latest version per barcode).
+model FdcProduct {
+  fdcId    Int    @id @map("fdc_id")
+  foodName String @map("food_name")
+
+  brand    FdcProductBrand?
+  gtin     FdcProductGtin?
+  category FdcProductCategory?
+  serving  FdcProductServing?
+
+  @@map("fdc_product")
+}
+
+/// FdcProductBrand: brand_name, or brand_owner when brand_name is empty.
+model FdcProductBrand {
+  fdcId     Int    @id @map("fdc_id")
+  brandName String @map("brand_name")
+
+  product FdcProduct @relation(fields: [fdcId], references: [fdcId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("fdc_product_brand")
+}
+
+/// FdcProductGtin: the product's barcode as a 14-digit GTIN (UPC-A and EAN-13
+/// are zero-padded). Unique: the loader keeps the newest product per barcode.
+model FdcProductGtin {
+  fdcId Int    @id @map("fdc_id")
+  gtin  String @unique @map("gtin")
+
+  product FdcProduct @relation(fields: [fdcId], references: [fdcId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("fdc_product_gtin")
+}
+
+/// FdcProductCategory: the product's USDA category, when it's one we have.
+model FdcProductCategory {
+  fdcId      Int    @id @map("fdc_id")
+  categoryId String @map("category_id") @db.Uuid
+
+  product  FdcProduct @relation(fields: [fdcId], references: [fdcId], onDelete: Cascade, onUpdate: Cascade)
+  category Category   @relation(fields: [categoryId], references: [categoryId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([categoryId])
+  @@map("fdc_product_category")
+}
+
+/// FdcProductServing: serving size; unit_name is normalized (GRM -> g, MLT -> ml).
+model FdcProductServing {
+  fdcId    Int     @id @map("fdc_id")
+  amount   Decimal @map("amount") @db.Decimal(10, 3)
+  unitName String  @map("unit_name")
+
+  product FdcProduct @relation(fields: [fdcId], references: [fdcId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("fdc_product_serving")
+}
+
+/// ReceiptLineMatch: a receipt line a user confirmed as a food. Next time the
+/// same line is scanned it matches automatically (the user's own matches
+/// first, then USDA foods other users picked). line_key is the normalized
+/// receipt text, 1-100 characters (CHECK in the migration).
+model ReceiptLineMatch {
+  userId      String   @map("user_id") @db.Uuid
+  lineKey     String   @map("line_key")
+  foodId      String   @map("food_id") @db.Uuid
+  confirmedAt DateTime @default(now()) @map("confirmed_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  food Food @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([userId, lineKey])
+  @@index([lineKey])
+  @@index([foodId])
+  @@map("receipt_line_match")
 }

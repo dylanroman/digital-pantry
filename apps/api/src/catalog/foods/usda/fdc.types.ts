@@ -42,6 +42,8 @@ export interface FdcSearchFood {
   servingSize?: number | null;
   servingSizeUnit?: string | null;
   householdServingFullText?: string | null;
+  /** Barcode (UPC/EAN/GTIN), with inconsistent zero padding. */
+  gtinUpc?: string | null;
 }
 
 export interface FdcSearchResult {

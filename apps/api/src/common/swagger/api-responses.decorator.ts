@@ -4,11 +4,16 @@ import { ApiExtraModels, ApiResponse, getSchemaPath } from "@nestjs/swagger";
 import { ErrorResponseDto } from "../dto/error-response.dto";
 import { PaginationMetaDto } from "../dto/pagination.dto";
 
-/** Documents a `{ success: true, data: Model }` response. */
+/** Documents a `{ success: true, data: Model }` (or `Model[]`) response. */
 export function ApiEnvelopeResponse(
   model: Type<unknown>,
-  options: { status?: HttpStatus; description?: string } = {},
+  options: {
+    status?: HttpStatus;
+    description?: string;
+    isArray?: boolean;
+  } = {},
 ) {
+  const ref = { $ref: getSchemaPath(model) };
   return applyDecorators(
     ApiExtraModels(model),
     ApiResponse({
@@ -19,7 +24,7 @@ export function ApiEnvelopeResponse(
         required: ["success", "data"],
         properties: {
           success: { type: "boolean", example: true },
-          data: { $ref: getSchemaPath(model) },
+          data: options.isArray ? { type: "array", items: ref } : ref,
         },
       },
     }),

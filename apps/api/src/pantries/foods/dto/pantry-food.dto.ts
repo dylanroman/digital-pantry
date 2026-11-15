@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsIn,
   IsInt,
   IsOptional,
@@ -9,7 +12,9 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateIf,
+  ValidateNested,
 } from "class-validator";
 
 import { FoodSummaryDto } from "../../../catalog/foods/dto/food.dto";
@@ -106,6 +111,55 @@ export class UpdatePantryFoodDto {
   @IsString()
   @MaxLength(MAX_NOTE_LENGTH)
   notes?: string | null;
+}
+
+export const MAX_BULK_ITEMS = 100;
+
+/** One food to add; provide exactly one of `foodId` or `fdcId`. */
+export class BulkPantryItemDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID("all")
+  foodId?: string;
+
+  @ApiPropertyOptional({ example: 2676443 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_FDC_ID)
+  fdcId?: number;
+
+  @ApiProperty({
+    ...DECIMAL_SCHEMA,
+    example: "1",
+    description:
+      "Amount to add (> 0). Added to the current quantity if the food is already in the pantry",
+  })
+  @IsDecimalAmount(CONSUME_RULES)
+  quantity: string;
+
+  @ApiPropertyOptional({
+    example: "GV WHL MLK GAL",
+    maxLength: 200,
+    description:
+      "The receipt line this item came from. It's remembered, so the same line matches this food next time",
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  receiptLine?: string;
+}
+
+export class BulkAddPantryFoodsDto {
+  @ApiProperty({ type: [BulkPantryItemDto], maxItems: MAX_BULK_ITEMS })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BULK_ITEMS)
+  @ValidateNested({ each: true })
+  @Type(() => BulkPantryItemDto)
+  items: BulkPantryItemDto[];
 }
 
 export class ConsumePantryFoodDto {

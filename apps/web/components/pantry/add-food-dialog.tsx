@@ -29,7 +29,12 @@ import { FormField } from "@/components/form-field";
 import { useAction } from "@/hooks/use-action";
 import type { FieldErrors } from "@/lib/action-result";
 import { createFoodInPantry } from "@/lib/actions/foods";
-import { addPantryFood, searchFoods, searchUsda } from "@/lib/actions/pantries";
+import {
+  addPantryFood,
+  lookupBarcode,
+  searchFoods,
+  searchUsda,
+} from "@/lib/actions/pantries";
 import type {
   FoodSummary,
   PaginationMeta,
@@ -50,6 +55,7 @@ import {
   describeServing,
   SourceBadge,
 } from "../foods/food-meta";
+import { BarcodeScanner } from "./barcode-scanner";
 
 type AddFoodDialogProps = {
   pantryId: string;
@@ -124,8 +130,8 @@ export function AddFoodDialog({
         <DialogHeader>
           <DialogTitle>Add food</DialogTitle>
           <DialogDescription>
-            Search the USDA FoodData Central database, pick something already in
-            your catalog, or create your own food.
+            Search the USDA FoodData Central database, scan a barcode, pick
+            something already in your catalog, or create your own food.
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -166,11 +172,15 @@ export function AddFoodDialog({
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList>
                 <TabsTrigger value="usda">USDA search</TabsTrigger>
+                <TabsTrigger value="barcode">Barcode</TabsTrigger>
                 <TabsTrigger value="catalog">My catalog</TabsTrigger>
                 <TabsTrigger value="custom">Custom</TabsTrigger>
               </TabsList>
               <TabsContent value="usda">
                 <UsdaTab {...shared} existingFoodIds={existingFoodIds} />
+              </TabsContent>
+              <TabsContent value="barcode">
+                <BarcodeTab {...shared} existingFoodIds={existingFoodIds} />
               </TabsContent>
               <TabsContent value="catalog">
                 <CatalogTab {...shared} existingFoodIds={existingFoodIds} />
@@ -318,62 +328,18 @@ function UsdaTab({
               aria-label="USDA search results"
               className="max-h-80 divide-y divide-border overflow-y-auto rounded-md border border-border"
             >
-              {results.map((hit) => {
-                const inPantry =
-                  hit.foodId !== null && existingFoodIds.has(hit.foodId);
-                const serving =
-                  hit.servingSize && hit.servingSizeUnit
-                    ? `${formatQuantity(hit.servingSize)} ${hit.servingSizeUnit}`
-                    : null;
-                return (
-                  <li
-                    key={hit.fdcId}
-                    className="flex items-center justify-between gap-3 p-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <p className="font-medium break-words">{hit.foodName}</p>
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        {hit.brandName ? <span>{hit.brandName}</span> : null}
-                        {serving ? <span>· {serving}</span> : null}
-                        <span>· FDC {hit.fdcId}</span>
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {hit.categoryName ? (
-                          <Badge title="USDA FoodData Central category">
-                            <Tag aria-hidden="true" />
-                            {hit.categoryName}
-                          </Badge>
-                        ) : null}
-                        {hit.foodId ? (
-                          <Badge
-                            variant="success"
-                            title="Already in the database: adding it won't call USDA"
-                          >
-                            <Database aria-hidden="true" />
-                            In catalog
-                          </Badge>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant={inPantry ? "outline" : "default"}
-                      disabled={inPantry || pending}
-                      onClick={() => add(hit)}
-                      aria-label={
-                        inPantry
-                          ? `${hit.foodName} is already in this pantry`
-                          : `Add ${hit.foodName}`
-                      }
-                    >
-                      {pending && addingId === hit.fdcId ? (
-                        <Loader2 className="animate-spin" aria-hidden="true" />
-                      ) : null}
-                      {inPantry ? "In pantry" : "Add"}
-                    </Button>
-                  </li>
-                );
-              })}
+              {results.map((hit) => (
+                <UsdaHitItem
+                  key={hit.fdcId}
+                  hit={hit}
+                  inPantry={
+                    hit.foodId !== null && existingFoodIds.has(hit.foodId)
+                  }
+                  disabled={pending}
+                  adding={pending && addingId === hit.fdcId}
+                  onAdd={() => add(hit)}
+                />
+              ))}
             </ul>
             {meta && meta.page < meta.totalPages ? (
               <div className="mt-3 flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -482,6 +448,157 @@ function ByIdForm({ pantryId, readDetails, onDone, onFieldErrors }: TabProps) {
         <ExternalLink className="size-3.5" aria-hidden="true" />
       </a>
     </details>
+  );
+}
+
+/** One USDA product with its brand, serving, category and an Add button. */
+function UsdaHitItem({
+  hit,
+  inPantry,
+  disabled,
+  adding,
+  onAdd,
+}: {
+  hit: UsdaSearchResult;
+  inPantry: boolean;
+  disabled: boolean;
+  adding: boolean;
+  onAdd: () => void;
+}) {
+  const serving =
+    hit.servingSize && hit.servingSizeUnit
+      ? `${formatQuantity(hit.servingSize)} ${hit.servingSizeUnit}`
+      : null;
+  return (
+    <li className="flex items-center justify-between gap-3 p-3">
+      <div className="min-w-0 space-y-1">
+        <p className="font-medium break-words">{hit.foodName}</p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          {hit.brandName ? <span>{hit.brandName}</span> : null}
+          {serving ? <span>· {serving}</span> : null}
+          <span>· FDC {hit.fdcId}</span>
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {hit.categoryName ? (
+            <Badge title="USDA FoodData Central category">
+              <Tag aria-hidden="true" />
+              {hit.categoryName}
+            </Badge>
+          ) : null}
+          {hit.foodId ? (
+            <Badge
+              variant="success"
+              title="Already in the database: adding it won't call USDA"
+            >
+              <Database aria-hidden="true" />
+              In catalog
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+      <Button
+        size="sm"
+        variant={inPantry ? "outline" : "default"}
+        disabled={inPantry || disabled}
+        onClick={onAdd}
+        aria-label={
+          inPantry
+            ? `${hit.foodName} is already in this pantry`
+            : `Add ${hit.foodName}`
+        }
+      >
+        {adding ? (
+          <Loader2 className="animate-spin" aria-hidden="true" />
+        ) : null}
+        {inPantry ? "In pantry" : "Add"}
+      </Button>
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------- barcode
+
+function BarcodeTab({
+  pantryId,
+  readDetails,
+  onDone,
+  onFieldErrors,
+  existingFoodIds,
+}: TabProps & { existingFoodIds: Set<string> }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [results, setResults] = useState<UsdaSearchResult[]>([]);
+  const [error, setError] = useState<string>();
+  const [looking, startLookup] = useTransition();
+  const [addingId, setAddingId] = useState<number>();
+  const { pending, run } = useAction();
+
+  function lookup(scanned: string) {
+    setError(undefined);
+    startLookup(async () => {
+      const result = await lookupBarcode(scanned);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setCode(scanned);
+      setResults(result.data);
+    });
+  }
+
+  function add(hit: UsdaSearchResult) {
+    const details = readDetails();
+    if (!details) return;
+    setAddingId(hit.fdcId);
+    setError(undefined);
+    run(() => addPantryFood(pantryId, { fdcId: hit.fdcId, ...details }), {
+      success: (row) => `Added ${row.food.foodName}`,
+      onSuccess: onDone,
+      onError: (failure) => {
+        if (failure.fieldErrors) onFieldErrors(failure.fieldErrors);
+        setError(addFailureMessage(failure));
+      },
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <BarcodeScanner onCode={lookup} busy={looking || pending} />
+      <ErrorAlert message={error} />
+      <div aria-live="polite" aria-busy={looking}>
+        {looking ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Looking up the barcode…
+          </p>
+        ) : code === null ? null : results.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
+            USDA has no branded food with barcode {code}. Try USDA search by
+            name, or create a custom food.
+          </p>
+        ) : (
+          <>
+            <p className="mb-2 text-sm text-muted-foreground">Barcode {code}</p>
+            <ul
+              aria-label="Barcode results"
+              className="divide-y divide-border rounded-md border border-border"
+            >
+              {results.map((hit) => (
+                <UsdaHitItem
+                  key={hit.fdcId}
+                  hit={hit}
+                  inPantry={
+                    hit.foodId !== null && existingFoodIds.has(hit.foodId)
+                  }
+                  disabled={pending}
+                  adding={pending && addingId === hit.fdcId}
+                  onAdd={() => add(hit)}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

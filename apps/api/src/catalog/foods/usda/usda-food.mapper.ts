@@ -18,6 +18,7 @@ export interface UsdaFoodImport {
 const UNIT_ALIASES: Record<string, string> = {
   g: "g",
   grm: "g",
+  gm: "g",
   gram: "g",
   grams: "g",
   ml: "ml",

@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v5): source of truth for the database design.
+    %% Digital Pantry ERD (v6): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -15,6 +15,10 @@ erDiagram
     %% v5: USDA FoodData Central categories (Category + FoodCategory, at most
     %%   one per food) and an optional note per pantry item (PantryFoodNote).
     %%   Categories come only from USDA data; users can't create them.
+    %% v6: FdcProduct* is a local copy of USDA's branded foods (newest version
+    %%   per barcode) for fuzzy search, barcode lookup and receipt matching,
+    %%   loaded with `pnpm db:load-usda`. ReceiptLineMatch remembers which
+    %%   food a receipt line was confirmed as. Still no nullable columns.
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -99,6 +103,39 @@ erDiagram
         string category_name UK "a USDA branded-food category"
     }
 
+    FdcProduct {
+        int fdc_id PK "USDA FoodData Central id"
+        string food_name
+    }
+
+    FdcProductBrand {
+        int fdc_id PK, FK
+        string brand_name
+    }
+
+    FdcProductGtin {
+        int fdc_id PK, FK
+        string gtin UK "14-digit barcode"
+    }
+
+    FdcProductCategory {
+        int fdc_id PK, FK
+        uuid category_id FK
+    }
+
+    FdcProductServing {
+        int fdc_id PK, FK
+        decimal amount "DECIMAL(10,3), > 0"
+        string unit_name
+    }
+
+    ReceiptLineMatch {
+        uuid user_id PK, FK
+        string line_key PK "normalized receipt text"
+        uuid food_id FK
+        timestamp confirmed_at
+    }
+
     Brand {
         uuid brand_id PK
         string brand_name
@@ -138,6 +175,13 @@ erDiagram
     PantryFood ||--o| PantryFoodNote : "has note (optional)"
     Food ||--o| FoodCategory : "has category (optional)"
     Category ||--o{ FoodCategory : "categorizes"
+    FdcProduct ||--o| FdcProductBrand : "has brand (optional)"
+    FdcProduct ||--o| FdcProductGtin : "has barcode (optional)"
+    FdcProduct ||--o| FdcProductCategory : "has category (optional)"
+    Category ||--o{ FdcProductCategory : "categorizes"
+    FdcProduct ||--o| FdcProductServing : "has serving (optional)"
+    User ||--o{ ReceiptLineMatch : "confirmed"
+    Food ||--o{ ReceiptLineMatch : "matched by"
     Food ||--o| ServingSize : "has (optional)"
     Unit ||--o{ ServingSize : "measures"
     Food ||--o{ FoodNutrient : "has"

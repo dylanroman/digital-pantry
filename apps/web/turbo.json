@@ -1,18 +1,33 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "build": {
-      "env": ["API_URL"]
+      "env": [
+        "API_URL"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "!.next/dev/**",
+        "public/tesseract/**"
+      ]
     },
     "dev": {
-      "env": ["API_URL"]
+      "env": [
+        "API_URL"
+      ]
     },
     "test": {
       "outputs": []
     },
     "test:e2e": {
-      "dependsOn": ["build", "api#build"],
+      "dependsOn": [
+        "build",
+        "api#build"
+      ],
       "cache": false
     }
   }

@@ -75,7 +75,9 @@ test("filter the catalog by USDA category", async ({ page, user: _user }) => {
     .selectOption({ label: "Milk" });
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(/category=/);
-  await expect(page.getByRole("button", { name: "Whole Milk" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Whole Milk", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Rolled Oats" })).toHaveCount(
     0,
   );

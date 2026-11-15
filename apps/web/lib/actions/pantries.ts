@@ -13,6 +13,7 @@ import type {
   PantryFood,
   PantryInvite,
   PaginationMeta,
+  ReceiptLineMatch,
   UsdaSearchResult,
 } from "../api/types";
 import { isValidQuantity } from "../decimal";
@@ -287,5 +288,85 @@ export async function searchUsda(
         totalPages: 1,
       },
     };
+  });
+}
+
+// ------------------------------------------------- barcodes and receipts
+
+/** USDA branded foods with this barcode (usually one; empty if unknown). */
+export async function lookupBarcode(
+  code: string,
+): Promise<ActionResult<UsdaSearchResult[]>> {
+  const digits = code.replace(/\D/g, "");
+  if (digits.length < 6 || digits.length > 14) {
+    return fail("A barcode number has 6 to 14 digits.", {
+      code: "Enter the 6-14 digits under the barcode.",
+    });
+  }
+  return runAction(() =>
+    callApi<UsdaSearchResult[]>(`/usda/foods/barcode/${seg(digits)}`),
+  );
+}
+
+export interface ReceiptLineInput {
+  text: string;
+  /** A UPC printed on the line, if any. */
+  code?: string;
+}
+
+/** Suggests foods for receipt lines (read on the device). */
+export async function matchReceiptLines(
+  lines: ReceiptLineInput[],
+): Promise<ActionResult<ReceiptLineMatch[]>> {
+  const cleaned = lines
+    .map((line) => ({
+      text: line.text.trim().slice(0, 200),
+      ...(line.code && /^\d{6,14}$/.test(line.code) ? { code: line.code } : {}),
+    }))
+    .filter((line) => line.text);
+  if (cleaned.length === 0) return fail("No receipt lines to match.");
+  if (cleaned.length > 80) {
+    return fail("That's more than 80 lines. Split the receipt in two.");
+  }
+  return runAction(() =>
+    callApi<ReceiptLineMatch[]>("/receipts/match", {
+      method: "POST",
+      body: { lines: cleaned },
+    }),
+  );
+}
+
+export type BulkItemInput = ({ foodId: string } | { fdcId: number }) & {
+  /** Amount to add (> 0); added to the current quantity. */
+  quantity: string;
+  /** Receipt line it came from, remembered for next time. */
+  receiptLine?: string;
+};
+
+/** Adds several foods at once; amounts add to what's already there. */
+export async function addPantryFoodsBulk(
+  pantryId: string,
+  items: BulkItemInput[],
+): Promise<ActionResult<PantryFood[]>> {
+  if (items.length === 0) return fail("Choose at least one item to add.");
+  if (items.length > 100) return fail("Add at most 100 items at a time.");
+  if (items.some((item) => !isValidQuantity(item.quantity))) {
+    return fail("Each quantity must be a number with up to 3 decimals.");
+  }
+  return runAction(async () => {
+    const rows = await callApi<PantryFood[]>(
+      `${pantryPath(pantryId)}/foods/bulk`,
+      {
+        method: "POST",
+        body: {
+          items: items.map((item) => ({
+            ...item,
+            receiptLine: item.receiptLine?.trim().slice(0, 200) || undefined,
+          })),
+        },
+      },
+    );
+    refreshPantry(pantryId);
+    return rows;
   });
 }

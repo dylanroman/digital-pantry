@@ -4,8 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
+    "dev": "node scripts/copy-tesseract-assets.mjs && next dev --port 3000",
+    "build": "node scripts/copy-tesseract-assets.mjs && next build",
     "start": "next start --port 3000",
     "lint": "eslint --max-warnings 0",
     "check-types": "next typegen && tsc --noEmit",
@@ -14,12 +14,16 @@
   },
   "dependencies": {
     "@repo/ui": "workspace:*",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@zxing/browser": "0.2.1",
+    "@zxing/library": "0.23.0",
     "lucide-react": "1.59.0",
     "next": "16.3.8",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "0.0.1",
-    "sonner": "2.0.8"
+    "sonner": "2.0.8",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

@@ -1,9 +1,16 @@
 "use client";
 
 import { Badge } from "@repo/ui/badge";
+import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { NativeSelect } from "@repo/ui/native-select";
-import { ArrowLeft, Crown, Search, ShoppingBasket } from "lucide-react";
+import {
+  ArrowLeft,
+  Crown,
+  ReceiptText,
+  Search,
+  ShoppingBasket,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -207,6 +214,12 @@ export function PantryDashboard({
             {pantry.role === "OWNER" ? (
               <PantrySettings pantry={pantry} />
             ) : null}
+            <Button variant="outline" asChild>
+              <Link href={`/pantries/${pantry.pantryId}/receipt`}>
+                <ReceiptText aria-hidden="true" />
+                Scan receipt
+              </Link>
+            </Button>
             <AddFoodDialog
               pantryId={pantry.pantryId}
               existingFoodIds={existingFoodIds}
@@ -235,7 +248,7 @@ export function PantryDashboard({
             <EmptyState
               icon={<ShoppingBasket aria-hidden="true" />}
               title="This pantry is empty"
-              description="Add foods from the catalog, the USDA database, or create your own."
+              description="Add foods from the USDA database, a barcode or a receipt, or create your own."
               action={
                 <AddFoodDialog
                   pantryId={pantry.pantryId}

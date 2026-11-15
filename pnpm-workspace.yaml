@@ -9,4 +9,6 @@ allowBuilds:
   argon2: true
   esbuild: true
   prisma: true
+  # Its postinstall only prints a donation message.
+  "tesseract.js": false
   unrs-resolver: false

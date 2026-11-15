@@ -8,7 +8,8 @@ import {
 import { FoodSourceType, type Prisma } from "../../../generated/prisma/client";
 import { isPrismaError, PrismaErrorCode } from "../../../prisma/prisma-errors";
 import { PrismaService } from "../../../prisma/prisma.service";
-import { FdcClient } from "./fdc.client";
+import { FdcProductsService } from "../../products/fdc-products.service";
+import { FdcClient, UsdaImportDisabledError } from "./fdc.client";
 import { toUsdaHttpError } from "./usda-errors";
 import { mapFdcFood, type UsdaFoodImport } from "./usda-food.mapper";
 
@@ -22,7 +23,8 @@ export interface ResolvedUsdaFood {
 
 /**
  * Finds a USDA food by FoodData Central id: first in our database, then (if
- * missing) by importing it from FDC.
+ * missing) by importing it from FDC. Without an FDC API key, a product from
+ * the local copy (fdc_product) is imported without nutrients instead.
  */
 @Injectable()
 export class UsdaFoodsService {
@@ -31,14 +33,14 @@ export class UsdaFoodsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fdc: FdcClient,
+    private readonly products: FdcProductsService,
   ) {}
 
   async findOrImport(fdcId: number): Promise<ResolvedUsdaFood> {
     const local = await this.findLocal(fdcId);
     if (local) return { foodId: local, imported: false };
 
-    const fdcFood = await this.fetchFromUsda(fdcId);
-    const plan = mapFdcFood(fdcFood);
+    const plan = await this.planImport(fdcId);
 
     try {
       const foodId = await this.prisma.$transaction(
@@ -65,11 +67,15 @@ export class UsdaFoodsService {
     return row?.foodId ?? null;
   }
 
-  private async fetchFromUsda(fdcId: number) {
+  private async planImport(fdcId: number): Promise<UsdaFoodImport> {
     let fdcFood;
     try {
       fdcFood = await this.fdc.getFood(fdcId);
     } catch (error) {
+      if (error instanceof UsdaImportDisabledError) {
+        const offline = await this.products.importPlan(fdcId);
+        if (offline) return offline;
+      }
       throw toUsdaHttpError(
         error,
         "This food isn't in the database and importing from USDA is not configured",
@@ -84,7 +90,7 @@ export class UsdaFoodsService {
         message: `Only USDA branded foods can be imported (fdcId ${fdcId} is a ${fdcFood.dataType} food)`,
       });
     }
-    return fdcFood;
+    return mapFdcFood(fdcFood);
   }
 
   /** Writes the food and its rows; reuses brands, units and nutrients by name. */

@@ -25,7 +25,7 @@
 
 ## 1. Project overview
 
-The Digital Pantry API is the backend for the Digital Pantry app. Users register, create pantries, invite other users to share them, and keep track of how much of each food is in a pantry. Foods are either **USDA branded foods** (read-only; `fdc_id` and `last_synced_at` are meant for a USDA FoodData Central sync, which doesn't exist yet) or **user-defined foods** that users create for themselves. Both kinds can be stocked in pantries, with an optional **note** per pantry item. Foods can have a **category** from USDA FoodData Central's branded-food categories. Brands, nutrients, units and categories are read-only lookups, and `GET /usda/foods` searches USDA's branded foods so users can find what to add.
+The Digital Pantry API is the backend for the Digital Pantry app. Users register, create pantries, invite other users to share them, and keep track of how much of each food is in a pantry. Foods are either **USDA branded foods** (read-only; `fdc_id` and `last_synced_at` are meant for a USDA FoodData Central sync, which doesn't exist yet) or **user-defined foods** that users create for themselves. Both kinds can be stocked in pantries, with an optional **note** per pantry item. Foods can have a **category** from USDA FoodData Central's branded-food categories. Brands, nutrients, units and categories are read-only lookups, and `GET /usda/foods` searches USDA's branded foods so users can find what to add. A **local copy of USDA's ~440,000 current branded foods** (loaded from USDA's bulk download with `pnpm db:load-usda`) makes that search, **barcode lookup** and **receipt matching** fast and free of USDA rate limits, and `POST /pantries/:pantryId/foods/bulk` adds a whole receipt at once.
 
 Key behaviour:
 
@@ -44,28 +44,34 @@ The ERD source is [`docs/erd.mmd`](docs/erd.mmd) (Mermaid). It is the source of 
 
 **No column in the database is nullable.** Optional information is a missing row in a 1 : 0..1 table, never a `NULL` (an e2e test checks `information_schema` for this).
 
-| ERD entity       | Table              | Keys and constraints                                                                                                              | Relationships                                                                  |
-| ---------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `UserAuth`       | `user_auth`        | PK `user_id` (FK → `user`), **unique** `email`                                                                                    | 1:1 with `User` (same UUID)                                                    |
-| `User`           | `user`             | PK `user_id`                                                                                                                      | owns many `Pantry`; member of many via `PantryMember`; creates many `UserFood` |
-| `Pantry`         | `pantry`           | PK `pantry_id`, FK `owner_id` → `user`                                                                                            | has members, invites, foods                                                    |
-| `PantryMember`   | `pantry_member`    | **composite PK** (`user_id`, `pantry_id`), both FKs                                                                               | join table User ⇄ Pantry                                                       |
-| `PantryInvite`   | `pantry_invite`    | **composite PK** (`user_id`, `pantry_id`), FK `invited_by` → `user`, `status` enum                                                | `user_id` = invited user, `invited_by` = inviter                               |
-| `PantryFood`     | `pantry_food`      | **composite PK** (`pantry_id`, `food_id`), both FKs, `quantity DECIMAL(12,3)` (CHECK ≥ 0)                                         | join table Pantry ⇄ Food                                                       |
-| `Food`           | `food`             | PK `food_id`, `food_name`, `source_type` enum, `created_at`; **unique** (`food_id`, `source_type`)                                | supertype: exactly one `UsdaFood` **or** `UserFood`                            |
-| `UsdaFood`       | `usda_food`        | PK `food_id`; FK (`food_id`, `source_type`) → `food`; `source_type` = `USDA_BRANDED`; **unique** `fdc_id` (> 0); `last_synced_at` | subtype for USDA FoodData Central foods                                        |
-| `UserFood`       | `user_food`        | PK `food_id`; FK (`food_id`, `source_type`) → `food`; `source_type` = `USER_DEFINED`; FK `created_by` → `user`                    | subtype for user-defined foods                                                 |
-| `FoodBrand`      | `food_brand`       | PK **and** FK `food_id` → `food`, FK `brand_id` → `brand`                                                                         | optional brand (1 : 0..1)                                                      |
-| `PantryFoodNote` | `pantry_food_note` | PK **and** FK (`pantry_id`, `food_id`) → `pantry_food`, `note` (CHECK 1–500 characters)                                           | optional note on a pantry item (1 : 0..1)                                      |
-| `ServingSize`    | `serving_size`     | PK **and** FK `food_id` → `food`, `amount DECIMAL(10,3)` (CHECK > 0), FK `unit_id` → `unit`                                       | optional serving size (1 : 0..1)                                               |
-| `FoodCategory`   | `food_category`    | PK **and** FK `food_id` → `food`, FK `category_id` → `category`                                                                   | optional USDA category (1 : 0..1)                                              |
-| `Category`       | `category`         | PK `category_id`, **unique** `category_name`                                                                                      | a USDA FoodData Central branded-food category; categorizes many foods          |
-| `Brand`          | `brand`            | PK `brand_id`                                                                                                                     | brands many foods (through `FoodBrand`)                                        |
-| `FoodNutrient`   | `food_nutrient`    | **composite PK** (`food_id`, `nutrient_id`), both FKs, `amount DECIMAL(14,4)`                                                     | join table Food ⇄ Nutrient                                                     |
-| `Nutrient`       | `nutrient`         | PK `nutrient_id`, FK `unit_id` → `unit`                                                                                           | measured in a `Unit`                                                           |
-| `Unit`           | `unit`             | PK `unit_id`                                                                                                                      | referenced by `ServingSize.unit_id` and `Nutrient.unit_id`                     |
+| ERD entity           | Table                  | Keys and constraints                                                                                                              | Relationships                                                                  |
+| -------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `UserAuth`           | `user_auth`            | PK `user_id` (FK → `user`), **unique** `email`                                                                                    | 1:1 with `User` (same UUID)                                                    |
+| `User`               | `user`                 | PK `user_id`                                                                                                                      | owns many `Pantry`; member of many via `PantryMember`; creates many `UserFood` |
+| `Pantry`             | `pantry`               | PK `pantry_id`, FK `owner_id` → `user`                                                                                            | has members, invites, foods                                                    |
+| `PantryMember`       | `pantry_member`        | **composite PK** (`user_id`, `pantry_id`), both FKs                                                                               | join table User ⇄ Pantry                                                       |
+| `PantryInvite`       | `pantry_invite`        | **composite PK** (`user_id`, `pantry_id`), FK `invited_by` → `user`, `status` enum                                                | `user_id` = invited user, `invited_by` = inviter                               |
+| `PantryFood`         | `pantry_food`          | **composite PK** (`pantry_id`, `food_id`), both FKs, `quantity DECIMAL(12,3)` (CHECK ≥ 0)                                         | join table Pantry ⇄ Food                                                       |
+| `Food`               | `food`                 | PK `food_id`, `food_name`, `source_type` enum, `created_at`; **unique** (`food_id`, `source_type`)                                | supertype: exactly one `UsdaFood` **or** `UserFood`                            |
+| `UsdaFood`           | `usda_food`            | PK `food_id`; FK (`food_id`, `source_type`) → `food`; `source_type` = `USDA_BRANDED`; **unique** `fdc_id` (> 0); `last_synced_at` | subtype for USDA FoodData Central foods                                        |
+| `UserFood`           | `user_food`            | PK `food_id`; FK (`food_id`, `source_type`) → `food`; `source_type` = `USER_DEFINED`; FK `created_by` → `user`                    | subtype for user-defined foods                                                 |
+| `FoodBrand`          | `food_brand`           | PK **and** FK `food_id` → `food`, FK `brand_id` → `brand`                                                                         | optional brand (1 : 0..1)                                                      |
+| `PantryFoodNote`     | `pantry_food_note`     | PK **and** FK (`pantry_id`, `food_id`) → `pantry_food`, `note` (CHECK 1–500 characters)                                           | optional note on a pantry item (1 : 0..1)                                      |
+| `ServingSize`        | `serving_size`         | PK **and** FK `food_id` → `food`, `amount DECIMAL(10,3)` (CHECK > 0), FK `unit_id` → `unit`                                       | optional serving size (1 : 0..1)                                               |
+| `FoodCategory`       | `food_category`        | PK **and** FK `food_id` → `food`, FK `category_id` → `category`                                                                   | optional USDA category (1 : 0..1)                                              |
+| `Category`           | `category`             | PK `category_id`, **unique** `category_name`                                                                                      | a USDA FoodData Central branded-food category; categorizes many foods          |
+| `Brand`              | `brand`                | PK `brand_id`                                                                                                                     | brands many foods (through `FoodBrand`)                                        |
+| `FoodNutrient`       | `food_nutrient`        | **composite PK** (`food_id`, `nutrient_id`), both FKs, `amount DECIMAL(14,4)`                                                     | join table Food ⇄ Nutrient                                                     |
+| `Nutrient`           | `nutrient`             | PK `nutrient_id`, FK `unit_id` → `unit`                                                                                           | measured in a `Unit`                                                           |
+| `FdcProduct`         | `fdc_product`          | PK `fdc_id` (> 0), `food_name`                                                                                                    | one USDA branded food in the local copy (not a `food` until someone adds it)   |
+| `FdcProductBrand`    | `fdc_product_brand`    | PK **and** FK `fdc_id` → `fdc_product`, `brand_name`                                                                              | optional brand (1 : 0..1)                                                      |
+| `FdcProductGtin`     | `fdc_product_gtin`     | PK **and** FK `fdc_id`, **unique** `gtin` (CHECK: 14 digits)                                                                      | optional barcode (1 : 0..1)                                                    |
+| `FdcProductCategory` | `fdc_product_category` | PK **and** FK `fdc_id`, FK `category_id` → `category`                                                                             | optional USDA category (1 : 0..1)                                              |
+| `FdcProductServing`  | `fdc_product_serving`  | PK **and** FK `fdc_id`, `amount DECIMAL(10,3)` (CHECK > 0), `unit_name`                                                           | optional serving size (1 : 0..1)                                               |
+| `ReceiptLineMatch`   | `receipt_line_match`   | **composite PK** (`user_id`, `line_key`), FK `food_id` → `food`, `confirmed_at`; `line_key` CHECK 1–100 characters                | a receipt line a user confirmed as a food                                      |
+| `Unit`               | `unit`                 | PK `unit_id`                                                                                                                      | referenced by `ServingSize.unit_id` and `Nutrient.unit_id`                     |
 
-All primary keys are `UUID`. They default to `gen_random_uuid()`, except where the key is also a foreign key (`user_auth`, the food subtypes, `food_brand`, `food_category`, `serving_size`, `pantry_food_note`). Timestamps are `TIMESTAMPTZ(3)`. `user.created_at` and `food.created_at` default to `now()`.
+All primary keys are `UUID`, except the local USDA copy, which is keyed by USDA's integer `fdc_id`. They default to `gen_random_uuid()`, except where the key is also a foreign key (`user_auth`, the food subtypes, `food_brand`, `food_category`, `serving_size`, `pantry_food_note`). Timestamps are `TIMESTAMPTZ(3)`. `user.created_at` and `food.created_at` default to `now()`.
 
 ### Food: supertype and subtypes
 
@@ -91,6 +97,8 @@ The schema is in **3NF, and in fact BCNF**: in every table, every determinant is
 - **Entity tables:** the primary key determines every other column, and there are no dependencies between non-key columns. `user_auth` has two candidate keys, `user_id` and `email`; `usda_food` has two, `food_id` and `fdc_id`; `category` has two, `category_id` and `category_name`.
 - **Join tables:** `pantry_member`, `pantry_food` and `food_nutrient` only carry columns that depend on the whole composite key.
 - **1 : 0..1 tables** (`food_brand`, `food_category`, `serving_size`, `usda_food`, `user_food`): their key is `food_id`, and every column depends on it. `pantry_food_note`'s key is (`pantry_id`, `food_id`), and `note` depends on the whole key: it describes one food in one pantry, so it can't live on `food`.
+- **Local USDA copy** (`fdc_product*`): every column depends on `fdc_id`, and `gtin` is a second candidate key of `fdc_product_gtin`. Search uses the materialized view `fdc_product_search` (lowercased name + brand, with a `pg_trgm` index), so no derived search column is stored in a base table. The view isn't a table, so it doesn't affect normalization or the no-NULL check. The copy is kept separate from `food`/`usda_food` on purpose: it's replaceable reference data, while `food` holds what users actually stock.
+- **`receipt_line_match`**: `food_id` and `confirmed_at` depend on the whole key (`user_id`, `line_key`): the same line can mean different foods to different users.
 - **Category names** are stored once, in `category`. A food points to its category by id, so renaming or correcting a category touches one row.
 - **`source_type`** appears in the supertype and in each subtype. That repetition is deliberate (the "discriminator" pattern): in the subtypes it's fixed by a CHECK, and the composite foreign key keeps it identical to the parent's. It's what lets the database guarantee one subtype per food.
 - **Pantry ownership** is stored as `pantry.owner_id`, and the owner is also inserted into `pantry_member` (assumption 7). That's a deliberate convenience for "list my pantries" and "list members" queries, not a functional dependency, so it doesn't break 3NF.
@@ -104,6 +112,7 @@ The schema is in **3NF, and in fact BCNF**: in every table, every determinant is
 | v3      | Serving size moves to its own `ServingSize` table (one per food)                                                                              | `20261025120000_serving_size_table`                                |
 | v4      | No nullable columns: `UsdaFood`/`UserFood` subtypes, brand moves to `FoodBrand`, `last_synced_at` becomes required                            | `20261025130000_food_subtypes_no_nulls`                            |
 | v5      | USDA categories (`Category`, `FoodCategory`) and pantry item notes (`PantryFoodNote`); no nullable columns added                              | `20261114120000_categories_and_pantry_notes`                       |
+| v6      | Local copy of USDA branded foods (`FdcProduct` + 1:0..1 tables) and remembered receipt matches (`ReceiptLineMatch`)                           | `20261114200000_fdc_products_and_receipt_matches`                  |
 
 Each migration copies existing data into the new structure before dropping old columns.
 
@@ -122,6 +131,9 @@ Each migration copies existing data into the new structure before dropping old c
 | `food_brand.brand_id`, `serving_size.unit_id`, `nutrient.unit_id`                         | **RESTRICT**  | Catalog rows in use can't be deleted                                                                                                      |
 | `food_nutrient.food_id → food`                                                            | CASCADE       | A food's nutrient rows go with it                                                                                                         |
 | `food_nutrient.nutrient_id → nutrient`                                                    | **RESTRICT**  | Nutrients in use can't be deleted                                                                                                         |
+| `fdc_product_*.fdc_id → fdc_product`                                                      | CASCADE       | Reloading the copy truncates `fdc_product`, which clears its optional rows                                                                |
+| `fdc_product_category.category_id → category`                                             | **RESTRICT**  | Categories in use can't be deleted                                                                                                        |
+| `receipt_line_match.user_id → user`, `.food_id → food`                                    | CASCADE       | A remembered match goes with its user or food                                                                                             |
 
 ### ERD assumptions
 
@@ -148,6 +160,9 @@ The ERD leaves some details open. These are the choices made:
 19. **`last_synced_at` is required** (v4). A `usda_food` row only exists because the food was imported, so it always has an import or sync time. Seeded foods use the time the seed ran, and v4's migration used `created_at` for foods that had never been synced.
 20. **Categories come only from USDA** (v5). `category` is loaded from USDA FoodData Central's branded-food data (see [Seed commands](#9-seed-commands)), and USDA imports may add other categories USDA uses. There is no endpoint to create one, and `POST`/`PATCH /foods` only accept an existing `categoryId`.
 21. **No expiration dates.** Pantry items track quantity and an optional note only.
+22. **One product per barcode in the local copy** (v6). USDA's download keeps every version of a product (2.0M rows for ~443K barcodes). The loader keeps the newest version per barcode (by `available_date`, then `fdc_id`) and skips discontinued and non-US products, leaving about 440K.
+23. **Remembered receipt matches are shared carefully.** You always get your own confirmed matches first. Other users' confirmed matches are suggested only when they're USDA foods, never someone's custom food.
+24. **Bulk add adds to quantities.** `POST /pantries/:pantryId/foods` still refuses a food that's already in the pantry (`409`); the bulk endpoint adds the amount to it instead, since a receipt means you bought more.
 
 ---
 
@@ -188,6 +203,8 @@ apps/api/
 │   ├── schema.prisma                # Data model (matches the ERD)
 │   ├── migrations/                  # SQL migrations (see ERD history)
 │   ├── data/usda-branded-food-categories.json  # USDA category list (generated, see Seed commands)
+│   ├── fdc-products-loader.ts       # Loads USDA's branded-food download into fdc_product* (also used by tests)
+│   ├── csv.ts                       # Streaming CSV parser
 │   ├── seed.ts                      # `pnpm db:seed` entry point
 │   ├── seed-catalog.ts              # Idempotent catalog upserts (also used by e2e tests)
 │   └── seed-data.ts                 # Sample units, brands, nutrients, foods (fixed UUIDs)
@@ -215,13 +232,16 @@ apps/api/
 │   ├── catalog/                     # /brands, /nutrients, /units, /categories (read-only)
 │   │   ├── categories/              # USDA category-name normalization
 │   │   └── foods/                   # /foods: USDA + user-defined foods, visibility rules
-│   │       └── usda/                # FoodData Central client, /usda/foods search, find-or-import by fdcId
+│   │   ├── products/                # Local USDA copy: fuzzy search, barcode lookup, GTIN helpers
+│   │       └── usda/                # FoodData Central client, /usda/foods search + barcode, find-or-import by fdcId
+│   ├── receipts/                    # /receipts/match, abbreviation expansion, remembered matches
 │   ├── health/                      # /health
 │   └── generated/prisma/            # Generated Prisma client (git-ignored)
 ├── scripts/render-erd.mjs           # Renders docs/erd.mmd to docs/erd.jpeg
 ├── scripts/build-usda-categories.ts # Rebuilds the USDA category list from FDC's CSV download
+├── scripts/load-usda-branded.ts     # `pnpm db:load-usda`: loads the local USDA copy
 ├── test/                            # Supertest e2e suites, helpers, global setup
-│   └── fixtures/                    # Real FDC API response used by tests
+│   └── fixtures/                    # Real FDC API response, and a small USDA bulk-download sample
 ├── .env.example                     # Development environment template
 ├── .env.test.example                # E2E test environment template
 └── turbo.json                       # Package-level Turborepo task config
@@ -233,24 +253,24 @@ apps/api/
 
 All variables are checked when the app starts (`src/config/env.validation.ts`). If any are missing or invalid, the API won't boot, and the error lists the problems without printing their values. Real environment variables override values in `.env` files.
 
-| Variable                      | Required | Default                           | Description                                                                                                                                                                                                                                                                                                           |
-| ----------------------------- | -------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                    | no       | `development`                     | `development`, `test`, or `production`. Picks `.env` vs `.env.test`, pretty logs, and production checks.                                                                                                                                                                                                              |
-| `PORT`                        | no       | `4000`                            | HTTP port.                                                                                                                                                                                                                                                                                                            |
-| `DATABASE_URL`                | **yes**  | —                                 | PostgreSQL connection string (`postgresql://…`).                                                                                                                                                                                                                                                                      |
-| `JWT_SECRET`                  | **yes**  | —                                 | HS256 signing secret, ≥ 32 characters. In production it must not be the `.env.example` placeholder.                                                                                                                                                                                                                   |
-| `JWT_EXPIRES_IN_SECONDS`      | no       | `900`                             | Access-token lifetime (60 – 86400).                                                                                                                                                                                                                                                                                   |
-| `JWT_ISSUER`                  | no       | `digital-pantry-api`              | `iss` claim (set and verified).                                                                                                                                                                                                                                                                                       |
-| `JWT_AUDIENCE`                | no       | `digital-pantry-clients`          | `aud` claim (set and verified).                                                                                                                                                                                                                                                                                       |
-| `CORS_ORIGINS`                | no       | `http://localhost:3000`           | Comma-separated allowed origins, or `*`.                                                                                                                                                                                                                                                                              |
-| `LOG_LEVEL`                   | no       | `info`                            | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`.                                                                                                                                                                                                                                                         |
-| `SWAGGER_ENABLED`             | no       | `true`                            | Serve Swagger UI at `/docs` and OpenAPI JSON at `/docs-json`.                                                                                                                                                                                                                                                         |
-| `AUTH_RATE_LIMIT_TTL_SECONDS` | no       | `60`                              | Rate-limit window for `POST /auth/register` and `POST /auth/login`.                                                                                                                                                                                                                                                   |
-| `AUTH_RATE_LIMIT_MAX`         | no       | `10`                              | Max requests per client IP, per route, per window.                                                                                                                                                                                                                                                                    |
-| `TRUST_PROXY`                 | no       | `false`                           | Set `true` behind a reverse proxy so the client IP comes from `X-Forwarded-For`.                                                                                                                                                                                                                                      |
-| `FDC_API_KEY`                 | no       | —                                 | [api.data.gov key](https://fdc.nal.usda.gov/api-key-signup) for USDA FoodData Central. Needed for USDA search (`GET /usda/foods`) and to import foods by `fdcId`; without it, search returns `503 USDA_IMPORT_DISABLED` and only USDA foods already in the database can be added. `DEMO_KEY` works for light testing. |
-| `FDC_API_BASE_URL`            | no       | `https://api.nal.usda.gov/fdc/v1` | FoodData Central API base URL.                                                                                                                                                                                                                                                                                        |
-| `FDC_TIMEOUT_MS`              | no       | `20000`                           | Timeout for one FDC request (1000–60000). Uncached FDC lookups can take over 10 s.                                                                                                                                                                                                                                    |
+| Variable                      | Required | Default                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | no       | `development`                     | `development`, `test`, or `production`. Picks `.env` vs `.env.test`, pretty logs, and production checks.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `PORT`                        | no       | `4000`                            | HTTP port.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `DATABASE_URL`                | **yes**  | —                                 | PostgreSQL connection string (`postgresql://…`).                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `JWT_SECRET`                  | **yes**  | —                                 | HS256 signing secret, ≥ 32 characters. In production it must not be the `.env.example` placeholder.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `JWT_EXPIRES_IN_SECONDS`      | no       | `900`                             | Access-token lifetime (60 – 86400).                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `JWT_ISSUER`                  | no       | `digital-pantry-api`              | `iss` claim (set and verified).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `JWT_AUDIENCE`                | no       | `digital-pantry-clients`          | `aud` claim (set and verified).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `CORS_ORIGINS`                | no       | `http://localhost:3000`           | Comma-separated allowed origins, or `*`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `LOG_LEVEL`                   | no       | `info`                            | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `SWAGGER_ENABLED`             | no       | `true`                            | Serve Swagger UI at `/docs` and OpenAPI JSON at `/docs-json`.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `AUTH_RATE_LIMIT_TTL_SECONDS` | no       | `60`                              | Rate-limit window for `POST /auth/register` and `POST /auth/login`.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `AUTH_RATE_LIMIT_MAX`         | no       | `10`                              | Max requests per client IP, per route, per window.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `TRUST_PROXY`                 | no       | `false`                           | Set `true` behind a reverse proxy so the client IP comes from `X-Forwarded-For`.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `FDC_API_KEY`                 | no       | —                                 | [api.data.gov key](https://fdc.nal.usda.gov/api-key-signup) for USDA FoodData Central. Imports a food's full nutrition the first time it's added by `fdcId`, and powers USDA search when the local copy isn't loaded. Without it: with the local copy loaded, search and barcodes still work and foods are imported from the copy **without nutrients**; without the copy, search returns `503 USDA_IMPORT_DISABLED` and only foods already in the database can be added. `DEMO_KEY` works for light testing. |
+| `FDC_API_BASE_URL`            | no       | `https://api.nal.usda.gov/fdc/v1` | FoodData Central API base URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `FDC_TIMEOUT_MS`              | no       | `20000`                           | Timeout for one FDC request (1000–60000). Uncached FDC lookups can take over 10 s.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Docker Compose (`docker-compose.yml`) also reads `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and `POSTGRES_PORT`. They default to `pantry` / `pantry` / `digital_pantry` / `5433`.
 
@@ -285,7 +305,10 @@ cd apps/api
 pnpm db:up                # docker compose up -d --wait  (PostgreSQL 18 on localhost:5433)
 pnpm db:migrate:deploy    # apply migrations to the dev database
 pnpm db:seed              # load the sample food catalog
+pnpm db:load-usda <zip>   # optional: local copy of USDA's branded foods (~2 min)
 ```
+
+See [Loading the USDA branded foods](#loading-the-usda-branded-foods) for where to get the zip.
 
 On first start the container creates two databases:
 
@@ -322,6 +345,7 @@ Migrations in [`prisma/migrations`](prisma/migrations):
 4. `20261025120000_serving_size_table`: ERD v3. Creates `serving_size` (PK/FK `food_id`, `amount > 0`, FK `unit_id`), copies existing serving sizes into it, and drops `food.serving_size`/`serving_size_unit` with their CHECKs.
 5. `20261025130000_food_subtypes_no_nulls`: ERD v4. Creates `usda_food`, `user_food` and `food_brand`, copies `fdc_id`/`last_synced_at`/`created_by`/`brand_id` into them, drops those nullable `food` columns and their CHECKs, and adds the subtype triggers.
 6. `20261114120000_categories_and_pantry_notes`: ERD v5. Creates `category` (with the USDA category list), `food_category` and `pantry_food_note` (CHECK `pantry_food_note_length`: 1–500 characters).
+7. `20261114200000_fdc_products_and_receipt_matches`: ERD v6. Enables `pg_trgm`, creates the `fdc_product*` tables (empty; see [Loading the USDA branded foods](#loading-the-usda-branded-foods)), `receipt_line_match`, their CHECKs, and the `fdc_product_search` materialized view with a trigram index.
 
 ---
 
@@ -356,6 +380,23 @@ unzip -p FoodData_Central_branded_food_csv_<date>.zip '*/branded_food.csv' \
 ```
 
 The last argument is the minimum number of foods per category. New categories reach the database through `pnpm db:seed`.
+
+### Loading the USDA branded foods
+
+`pnpm db:load-usda` fills the local copy used by search, barcode lookup and receipt matching. It's optional: without it, `GET /usda/foods` calls the live USDA API, and barcode and receipt matching only find foods already in the database.
+
+1. Download **Branded Foods** (CSV) from [FoodData Central](https://fdc.nal.usda.gov/download-datasets), about 450 MB zipped.
+2. Load it (the zip is read directly; `unzip` must be installed):
+
+   ```bash
+   pnpm db:load-usda ~/Downloads/FoodData_Central_branded_food_csv_2026-10-29.zip
+   ```
+
+   A directory containing `branded_food.csv` and `food.csv` works too.
+
+The October 2026 release (2,010,212 rows) loads in about 2 minutes and becomes 440,177 products: 440,169 with barcodes, 439,226 with brands, 439,673 with a category from our list, and 440,006 with a serving size. It takes about 290 MB (205 MB of tables, 86 MB of search view and index). Re-running replaces the previous copy in one transaction; searches wait until it commits. Load it again when USDA publishes a new release, roughly twice a year.
+
+Search speed on that copy: typical queries take 4–12 ms, very common words like "milk" (18,000 matches) about 100–250 ms, and the typo-tolerant fallback 40–300 ms.
 
 ---
 
@@ -408,7 +449,7 @@ Emails are trimmed, Unicode NFKC-normalized and lowercased before storage and lo
 
 ### Rate limiting
 
-`POST /auth/register` and `POST /auth/login` allow `AUTH_RATE_LIMIT_MAX` requests (default 10) per client IP, per route, every `AUTH_RATE_LIMIT_TTL_SECONDS` (default 60 s). Going over returns `429` with a `Retry-After` header. Responses also include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. `GET /usda/foods` has its own limit of 30 requests per minute per client IP.
+`POST /auth/register` and `POST /auth/login` allow `AUTH_RATE_LIMIT_MAX` requests (default 10) per client IP, per route, every `AUTH_RATE_LIMIT_TTL_SECONDS` (default 60 s). Going over returns `429` with a `Retry-After` header. Responses also include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. `GET /usda/foods` and `GET /usda/foods/barcode/:code` share a limit of 30 requests per minute per client IP, and `POST /receipts/match` allows 20 per minute.
 
 ### Authorization rules
 
@@ -524,6 +565,9 @@ Many list endpoints also take `sortOrder` (`asc` default, or `desc`), `sortBy` a
 | GET    | [`/categories`](#get-categories)                                                        | Bearer | Any user                                 |
 | GET    | [`/categories/:categoryId`](#get-categoriescategoryid)                                  | Bearer | Any user                                 |
 | GET    | [`/usda/foods`](#get-usdafoods)                                                         | Bearer | Any user (rate limited)                  |
+| GET    | [`/usda/foods/barcode/:code`](#get-usdafoodsbarcodecode)                                | Bearer | Any user (rate limited)                  |
+| POST   | [`/receipts/match`](#post-receiptsmatch)                                                | Bearer | Any user (rate limited)                  |
+| POST   | [`/pantries/:pantryId/foods/bulk`](#post-pantriespantryidfoodsbulk)                     | Bearer | Owner, member                            |
 | GET    | `/docs`, `/docs-json`                                                                   | Public | See [Swagger](#15-swagger-documentation) |
 
 > `POST /pantries/:pantryId/members` is **intentionally not implemented**. Members join only by accepting an invite (ERD assumption 13).
@@ -1458,6 +1502,43 @@ curl -X DELETE $API/pantries/$PANTRY_ID/foods/$FOOD_ID -H "Authorization: Bearer
 | 401    | `UNAUTHORIZED`     | Missing/invalid token                         |
 | 404    | `NOT_FOUND`        | No access, or `Food not found in this pantry` |
 
+#### `POST /pantries/:pantryId/foods/bulk`
+
+Adds several foods at once, e.g. everything on a receipt. Unlike `POST /pantries/:pantryId/foods`:
+
+- A food that's **already in the pantry gets the amount added** to its quantity (no `409`).
+- The same food listed twice is added once, with the amounts summed.
+- Each item can carry the `receiptLine` it came from. It's remembered per user (`receipt_line_match`), so [`POST /receipts/match`](#post-receiptsmatch) suggests the same food for that line next time.
+
+`fdcId` items are resolved first (local, or imported like `POST /pantries/:pantryId/foods`), one at a time. Then every quantity change and remembered line is written in one transaction, so either all items are added or none are.
+
+- **Authentication:** Bearer. **Authorization:** owner or member.
+- **Path params:** `pantryId` (uuid). **Headers:** `Authorization`, `Content-Type: application/json`.
+
+**Body:** `{ "items": [ ... ] }` with 1–100 items:
+
+| Field         | Type             | Required                  | Rules                                                            |
+| ------------- | ---------------- | ------------------------- | ---------------------------------------------------------------- |
+| `foodId`      | uuid             | one of `foodId` / `fdcId` | A food the caller can see                                        |
+| `fdcId`       | integer          | one of `foodId` / `fdcId` | USDA FoodData Central id                                         |
+| `quantity`    | number or string | yes                       | Amount to add: decimal **> 0**, ≤ 9 integer digits, ≤ 3 decimals |
+| `receiptLine` | string           | no                        | 1–200 characters; the receipt text to remember                   |
+
+```bash
+curl -X POST $API/pantries/$PANTRY_ID/foods/bulk \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"items":[{"fdcId":2676443,"quantity":"2","receiptLine":"GV WHL MLK GAL"},{"foodId":"00000000-0000-4000-8000-000000040001","quantity":"1"}]}'
+```
+
+**200 OK:** `{ "success": true, "data": [<Pantry food object>, ...] }`, the resulting rows for the foods in the request, sorted by name.
+
+| Status          | Code               | When                                                                                                                               |
+| --------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 400             | `VALIDATION_ERROR` | Empty or > 100 items, `Provide exactly one of foodId or fdcId` (`items.N.foodId`), quantity ≤ 0, or a new total over 999999999.999 |
+| 401             | `UNAUTHORIZED`     | Missing/invalid token                                                                                                              |
+| 404             | `NOT_FOUND`        | No access to the pantry, `Food not found (items.N)`, or an unknown `fdcId`                                                         |
+| 422 / 502 / 503 | (as `POST`)        | Importing an `fdcId` failed (see [`POST /pantries/:pantryId/foods`](#post-pantriespantryidfoods))                                  |
+
 #### `POST /pantries/:pantryId/foods/:foodId/consume`
 
 Subtracts `amount` from the quantity. The subtraction is atomic: a conditional update means concurrent requests can't push the quantity below zero. **If the quantity reaches exactly 0, the `PantryFood` row is deleted** and the response has `removed: true`. Asking for more than is available returns `409` and changes nothing.
@@ -2125,11 +2206,14 @@ curl $API/categories/$CATEGORY_ID -H "Authorization: Bearer $TOKEN"
 
 #### `GET /usda/foods`
 
-Searches USDA FoodData Central's **Branded** foods (`GET /foods/search?dataType=Branded`), so users can find a food and then add it with [`POST /pantries/:pantryId/foods`](#post-pantriespantryidfoods) and its `fdcId`. Search doesn't write anything to the database.
+Searches USDA FoodData Central's **Branded** foods, so users can find a food and then add it with [`POST /pantries/:pantryId/foods`](#post-pantriespantryidfoods) and its `fdcId`. Search doesn't write anything to the database.
+
+- **With the local copy loaded** ([`pnpm db:load-usda`](#loading-the-usda-branded-foods)), it searches Postgres: every word (3+ letters) must appear in the name or brand, in any order, ranked by trigram word similarity (name and brand, plus name alone so a product beats a brand that merely contains the word). If nothing matches, a typo-tolerant trigram search runs instead (word similarity ≥ 0.4), e.g. `cheerois` finds Cheerios. No USDA calls are made, and `householdServing` is `null`.
+- **Otherwise** it calls the live FDC API (`GET /foods/search?dataType=Branded`).
 
 - **Authentication:** Bearer. **Authorization:** any user.
 - **Path params:** none. **Headers:** `Authorization`. **Body:** none.
-- **Rate limit:** 30 requests per minute per client IP, to protect the shared USDA API key (USDA allows about 1,000 requests per hour per key). Results are cached in memory for 10 minutes (up to 200 searches), and cached answers don't call USDA.
+- **Rate limit:** 30 requests per minute per client IP, to protect the shared USDA API key (USDA allows about 1,000 requests per hour per key). Live results are cached in memory for 10 minutes (up to 200 searches), and cached answers don't call USDA.
 
 **Query params**
 
@@ -2180,7 +2264,84 @@ curl "$API/usda/foods?query=cheerios&pageSize=1" -H "Authorization: Bearer $TOKE
 | 401    | `UNAUTHORIZED`         | Missing/invalid token                                                      |
 | 429    | `TOO_MANY_REQUESTS`    | More than 30 searches in a minute                                          |
 | 502    | `USDA_UNAVAILABLE`     | FDC timed out, was unreachable, rate-limited the key, or returned an error |
-| 503    | `USDA_IMPORT_DISABLED` | `FDC_API_KEY` isn't set                                                    |
+| 503    | `USDA_IMPORT_DISABLED` | `FDC_API_KEY` isn't set (and the local copy isn't loaded)                  |
+
+#### `GET /usda/foods/barcode/:code`
+
+Finds USDA branded foods by the barcode on the package. Barcodes are stored as 14-digit GTINs, and the lookup also tries the forms a code may be stored in: UPC-A (12 digits), EAN-13, GTIN-14, UPC-E (8 digits, also expanded to UPC-A) and EAN-8. Usually returns one product; an empty list means USDA doesn't have it. Uses the local copy when loaded, otherwise the live FDC search.
+
+- **Authentication:** Bearer. **Authorization:** any user. **Rate limit:** shared with `GET /usda/foods` (30 per minute).
+- **Path params:** `code`: 6–14 digits.
+
+```bash
+curl $API/usda/foods/barcode/016000275263 -H "Authorization: Bearer $TOKEN"
+```
+
+**200 OK:** `{ "success": true, "data": [<same objects as GET /usda/foods>] }`
+
+| Status    | Code                                        | When                                       |
+| --------- | ------------------------------------------- | ------------------------------------------ |
+| 400       | `VALIDATION_ERROR`                          | `code must be 6-14 digits`                 |
+| 401       | `UNAUTHORIZED`                              | Missing/invalid token                      |
+| 429       | `TOO_MANY_REQUESTS`                         | Over the search rate limit                 |
+| 502 / 503 | `USDA_UNAVAILABLE` / `USDA_IMPORT_DISABLED` | Only without the local copy, as for search |
+
+---
+
+### Receipts
+
+#### `POST /receipts/match`
+
+Suggests foods for receipt lines. The app reads the receipt **on the device** (Tesseract.js OCR) and sends only the item lines; images never reach the API. For each line, candidates come in this order:
+
+1. **remembered:** foods this line was confirmed as with [`POST /pantries/:pantryId/foods/bulk`](#post-pantriespantryidfoodsbulk): your own choices first (newest first), then USDA foods other users chose (most popular first). Other users' custom foods are never suggested.
+2. **barcode:** a UPC printed on the line (`code`), also tried with a check digit added, since some receipts (e.g. Walmart) leave it off.
+3. **catalog** and **search:** foods already in the database, and the local USDA copy, ranked together by the share of the line's words they contain (a catalog food wins a tie).
+
+Before searching, common receipt abbreviations are expanded (`GV WHL MLK GAL` → `great value whole milk`, `KRO 2% RF MLK HG` → `kroger 2% reduced fat milk`), and sizes, prices, tax flags and item codes are dropped. The same product in different package sizes is listed once. At most 5 candidates per line.
+
+- **Authentication:** Bearer. **Authorization:** any user. **Rate limit:** 20 requests per minute per client IP.
+- **Body:** `{ "lines": [{ "text": string (1–200), "code"?: "6–14 digits" }] }`, 1–80 lines.
+
+```bash
+curl -X POST $API/receipts/match -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"lines":[{"text":"GV WHL MLK GAL 3.48 F"},{"text":"007874235186 GV WHL MLK","code":"007874235186"}]}'
+```
+
+**200 OK** (one result per line, in order)
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "text": "GV WHL MLK GAL 3.48 F",
+      "expanded": "great value whole milk",
+      "candidates": [
+        {
+          "foodId": null,
+          "fdcId": 2676443,
+          "sourceType": "USDA_BRANDED",
+          "foodName": "WHOLE MILK",
+          "brandName": "GREAT VALUE",
+          "categoryName": "Milk",
+          "servingSize": "240.000",
+          "servingSizeUnit": "ml",
+          "reason": "search"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Add a candidate with its `foodId`, or with its `fdcId` when `foodId` is `null` (not imported yet). Without the local USDA copy, only remembered and catalog candidates are returned.
+
+| Status | Code                | When                                                       |
+| ------ | ------------------- | ---------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`  | No lines, more than 80, empty or too-long text, bad `code` |
+| 401    | `UNAUTHORIZED`      | Missing/invalid token                                      |
+| 429    | `TOO_MANY_REQUESTS` | More than 20 requests in a minute                          |
 
 ---
 
@@ -2258,30 +2419,32 @@ How the e2e suite works:
 - Each suite truncates every table and re-seeds the catalog.
 - **Safety guard:** the suite refuses to run unless the database name ends with `_test`. It also loads `.env.test` over your shell environment, so a `DATABASE_URL` pointing at the dev database is never used.
 
-| Suite                                             | Covers                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/auth/password.service.spec.ts`               | argon2id hashing (format, parameters, salt), verification, malformed hashes, rehash detection                                                                                                                                                                               |
-| `src/auth/auth.service.spec.ts`                   | Registration transaction (same UUID), duplicate email, P2002 race, login success/failure, timing protection                                                                                                                                                                 |
-| `src/auth/jwt-auth.guard.spec.ts`                 | Public routes, missing, invalid, expired and deleted-user tokens, bearer parsing                                                                                                                                                                                            |
-| `src/catalog/foods/dto/food.dto.spec.ts`          | Food mappers, including null optional fields                                                                                                                                                                                                                                |
-| `src/pantries/pantry-access.service.spec.ts`      | Ownership and membership checks (404 vs 403)                                                                                                                                                                                                                                |
-| `src/common/**/*.spec.ts`, `src/config/*.spec.ts` | Decimal validation, error mapping (Prisma P2002/P2003/P2025, CHECK violations), response format, env validation                                                                                                                                                             |
-| `test/auth.e2e-spec.ts`                           | Register, login, duplicate email, weak passwords, unknown fields, JWT forgery/expiry/audience, `/users/me`                                                                                                                                                                  |
-| `test/pantries.e2e-spec.ts`                       | Create/list/get/update/delete, pagination, search, role filter, 403 vs 404, cascade on delete                                                                                                                                                                               |
-| `test/members-invites.e2e-spec.ts`                | Invite, accept, decline, revoke, re-invite (composite key), member listing, removal, leaving                                                                                                                                                                                |
-| `test/pantry-foods.e2e-spec.ts`                   | Add, list, sort, filter, update, consume (including concurrent requests), delete, decimal validation, composite key                                                                                                                                                         |
-| `test/catalog.e2e-spec.ts`                        | USDA foods, brands, nutrients, units: lookups, search, filters, sorting, pagination, 404/400                                                                                                                                                                                |
-| `test/user-foods.e2e-spec.ts`                     | Create/update/delete user-defined foods, validation, visibility (creator, shared pantries, outsiders), 403 vs 404, in-use 409, filters                                                                                                                                      |
-| `test/usda-search.e2e-spec.ts`                    | `GET /usda/foods`: mapping, local `foodId` marking, caching, validation, 502/503, 30-per-minute rate limit                                                                                                                                                                  |
-| `test/categories-notes.e2e-spec.ts`               | Category lookups, `categoryId` on foods (create, change, clear, filter, unknown id), pantry notes (add, edit, clear, length limits, database CHECK)                                                                                                                         |
-| `src/catalog/categories/*.spec.ts`                | USDA category-name normalization (dash and spacing variants, junk values)                                                                                                                                                                                                   |
-| `test/usda-import.e2e-spec.ts`                    | Add by `fdcId`: local lookup first, import from (fake) FDC, reuse of brand/unit/nutrient rows, no second USDA call, concurrent imports, 404/422/502, access checked before USDA                                                                                             |
-| `src/catalog/foods/usda/*.spec.ts`                | FDC → schema mapping on a real FDC response (per-serving conversion, unit normalization, edge cases); FDC client (API key header, 404, 429/5xx, timeouts, missing key)                                                                                                      |
-| `test/database-constraints.e2e-spec.ts`           | Composite PKs, unique keys, FK violations, RESTRICT/NO ACTION/CASCADE, quantity, food subtypes (no nullable columns, one subtype per food, type match, delete triggers), serving size and brand tables, one serving size per food, user-deletion cascade, decimal precision |
-| `test/rate-limit.e2e-spec.ts`                     | 429 after too many login attempts, `Retry-After`                                                                                                                                                                                                                            |
-| `test/health.e2e-spec.ts`                         | Health, 404 format, request IDs, malformed JSON, CORS, security headers, OpenAPI document                                                                                                                                                                                   |
+| Suite                                                                    | Covers                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/auth/password.service.spec.ts`                                      | argon2id hashing (format, parameters, salt), verification, malformed hashes, rehash detection                                                                                                                                                                                                                                                                                                                    |
+| `src/auth/auth.service.spec.ts`                                          | Registration transaction (same UUID), duplicate email, P2002 race, login success/failure, timing protection                                                                                                                                                                                                                                                                                                      |
+| `src/auth/jwt-auth.guard.spec.ts`                                        | Public routes, missing, invalid, expired and deleted-user tokens, bearer parsing                                                                                                                                                                                                                                                                                                                                 |
+| `src/catalog/foods/dto/food.dto.spec.ts`                                 | Food mappers, including null optional fields                                                                                                                                                                                                                                                                                                                                                                     |
+| `src/pantries/pantry-access.service.spec.ts`                             | Ownership and membership checks (404 vs 403)                                                                                                                                                                                                                                                                                                                                                                     |
+| `src/common/**/*.spec.ts`, `src/config/*.spec.ts`                        | Decimal validation, error mapping (Prisma P2002/P2003/P2025, CHECK violations), response format, env validation                                                                                                                                                                                                                                                                                                  |
+| `test/auth.e2e-spec.ts`                                                  | Register, login, duplicate email, weak passwords, unknown fields, JWT forgery/expiry/audience, `/users/me`                                                                                                                                                                                                                                                                                                       |
+| `test/pantries.e2e-spec.ts`                                              | Create/list/get/update/delete, pagination, search, role filter, 403 vs 404, cascade on delete                                                                                                                                                                                                                                                                                                                    |
+| `test/members-invites.e2e-spec.ts`                                       | Invite, accept, decline, revoke, re-invite (composite key), member listing, removal, leaving                                                                                                                                                                                                                                                                                                                     |
+| `test/pantry-foods.e2e-spec.ts`                                          | Add, list, sort, filter, update, consume (including concurrent requests), delete, decimal validation, composite key                                                                                                                                                                                                                                                                                              |
+| `test/catalog.e2e-spec.ts`                                               | USDA foods, brands, nutrients, units: lookups, search, filters, sorting, pagination, 404/400                                                                                                                                                                                                                                                                                                                     |
+| `test/user-foods.e2e-spec.ts`                                            | Create/update/delete user-defined foods, validation, visibility (creator, shared pantries, outsiders), 403 vs 404, in-use 409, filters                                                                                                                                                                                                                                                                           |
+| `test/usda-local-copy.e2e-spec.ts`                                       | Bulk loader (newest version per barcode, discontinued/non-US/blank skipped, 1:0..1 rows, reload), local search (every word, typos, paging), barcodes (UPC-A/EAN-13/GTIN-14/UPC-E), import from the copy without an FDC key, receipt matching (abbreviations, printed UPC without check digit, catalog, remembered lines and their privacy), bulk add (summing, adding to existing, validation, overflow, access) |
+| `src/catalog/products/gtin.spec.ts`, `src/receipts/receipt-text.spec.ts` | Check digits, GTIN padding, UPC-E expansion; receipt line keys and abbreviation expansion                                                                                                                                                                                                                                                                                                                        |
+| `test/usda-search.e2e-spec.ts`                                           | `GET /usda/foods`: mapping, local `foodId` marking, caching, validation, 502/503, 30-per-minute rate limit                                                                                                                                                                                                                                                                                                       |
+| `test/categories-notes.e2e-spec.ts`                                      | Category lookups, `categoryId` on foods (create, change, clear, filter, unknown id), pantry notes (add, edit, clear, length limits, database CHECK)                                                                                                                                                                                                                                                              |
+| `src/catalog/categories/*.spec.ts`                                       | USDA category-name normalization (dash and spacing variants, junk values)                                                                                                                                                                                                                                                                                                                                        |
+| `test/usda-import.e2e-spec.ts`                                           | Add by `fdcId`: local lookup first, import from (fake) FDC, reuse of brand/unit/nutrient rows, no second USDA call, concurrent imports, 404/422/502, access checked before USDA                                                                                                                                                                                                                                  |
+| `src/catalog/foods/usda/*.spec.ts`                                       | FDC → schema mapping on a real FDC response (per-serving conversion, unit normalization, edge cases); FDC client (API key header, 404, 429/5xx, timeouts, missing key)                                                                                                                                                                                                                                           |
+| `test/database-constraints.e2e-spec.ts`                                  | Composite PKs, unique keys, FK violations, RESTRICT/NO ACTION/CASCADE, quantity, food subtypes (no nullable columns, one subtype per food, type match, delete triggers), serving size and brand tables, one serving size per food, user-deletion cascade, decimal precision                                                                                                                                      |
+| `test/rate-limit.e2e-spec.ts`                                            | 429 after too many login attempts, `Retry-After`                                                                                                                                                                                                                                                                                                                                                                 |
+| `test/health.e2e-spec.ts`                                                | Health, 404 format, request IDs, malformed JSON, CORS, security headers, OpenAPI document                                                                                                                                                                                                                                                                                                                        |
 
-Current results: **122 unit tests (14 suites) and 154 e2e tests (12 suites), all passing.** The e2e suite replaces the FDC client with an in-memory fake, so tests never call USDA.
+Current results: **136 unit tests (16 suites) and 176 e2e tests (13 suites), all passing.** The e2e suite replaces the FDC client with an in-memory fake, so tests never call USDA. The local-copy tests load [`test/fixtures/fdc-bulk-sample`](test/fixtures/fdc-bulk-sample), a 14-row sample in USDA's CSV format.
 
 ---
 
@@ -2309,4 +2472,5 @@ Every endpoint is documented with its success response, error responses and requ
 9. **Secret rotation:** changing `JWT_SECRET` invalidates every issued token immediately, so all users must log in again.
 10. **Logs** are JSON on stdout, ready for any log collector. Use `LOG_LEVEL` to control how much is written.
 11. **Database:** use PostgreSQL 13 or newer, since `gen_random_uuid()` is built in from 13. Development and tests run on 18. Back it up regularly. The `CHECK` constraint and foreign keys protect data integrity even outside the API.
-12. **USDA FoodData Central:** set `FDC_API_KEY` to your own [api.data.gov key](https://fdc.nal.usda.gov/api-key-signup). `DEMO_KEY` is limited to about 30 requests per hour per IP and will return `502 USDA_UNAVAILABLE` once exhausted. Regular keys allow about 1,000 requests per hour, and each `fdcId` is fetched only once because later requests use the local copy.
+12. **Local USDA copy:** run `pnpm --filter api db:load-usda <zip>` after migrating (the server needs about 300 MB more disk), and again after each USDA release. Without it the API still works, using the live USDA API for search.
+13. **USDA FoodData Central:** set `FDC_API_KEY` to your own [api.data.gov key](https://fdc.nal.usda.gov/api-key-signup). `DEMO_KEY` is limited to about 30 requests per hour per IP and will return `502 USDA_UNAVAILABLE` once exhausted. Regular keys allow about 1,000 requests per hour, and each `fdcId` is fetched only once because later requests use the imported food.

@@ -14,3 +14,6 @@ coverage/
 test-results/
 playwright-report/
 blob-report/
+
+# Copied from node_modules by scripts/copy-tesseract-assets.mjs
+public/tesseract/

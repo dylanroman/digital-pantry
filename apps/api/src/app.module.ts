@@ -14,6 +14,7 @@ import { EnvironmentVariables, validateEnv } from "./config/env.validation";
 import { HealthModule } from "./health/health.module";
 import { PantriesModule } from "./pantries/pantries.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { ReceiptsModule } from "./receipts/receipts.module";
 import { UsersModule } from "./users/users.module";
 
 type Config = ConfigService<EnvironmentVariables, true>;
@@ -56,6 +57,7 @@ type Config = ConfigService<EnvironmentVariables, true>;
     UsersModule,
     PantriesModule,
     CatalogModule,
+    ReceiptsModule,
     HealthModule,
   ],
   providers: [

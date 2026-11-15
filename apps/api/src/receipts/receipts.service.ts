@@ -1,0 +1,253 @@
+import { Injectable } from "@nestjs/common";
+
+import {
+  FOOD_SUMMARY_INCLUDE,
+  type FoodSummaryRow,
+  toFoodSummaryDto,
+} from "../catalog/foods/dto/food.dto";
+import { visibleFoodWhere } from "../catalog/foods/food-access";
+import type { UsdaSearchResultDto } from "../catalog/foods/usda/dto/usda-search.dto";
+import {
+  FdcProductsService,
+  searchWords,
+} from "../catalog/products/fdc-products.service";
+import { FoodSourceType, type Prisma } from "../generated/prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+import type {
+  MatchReason,
+  ReceiptCandidateDto,
+  ReceiptLineDto,
+  ReceiptLineMatchDto,
+} from "./dto/receipt-match.dto";
+import { expandReceiptText, receiptLineKey } from "./receipt-text";
+
+const MAX_CANDIDATES = 5;
+const CATALOG_CANDIDATES = 3;
+const SEARCH_CANDIDATES = 3;
+/** Lines matched at once (each runs a few queries). */
+const CONCURRENCY = 4;
+
+/**
+ * Suggests foods for receipt lines. In order: matches people confirmed
+ * before (receipt_line_match), a printed barcode, foods already in the
+ * catalog, then the local USDA copy (fdc_product).
+ */
+@Injectable()
+export class ReceiptsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly products: FdcProductsService,
+  ) {}
+
+  async match(
+    userId: string,
+    lines: ReceiptLineDto[],
+  ): Promise<ReceiptLineMatchDto[]> {
+    const searchable = await this.products.isLoaded();
+    const results = new Array<ReceiptLineMatchDto>(lines.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < lines.length) {
+        const index = next++;
+        results[index] = await this.matchLine(userId, lines[index], searchable);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, lines.length) }, worker),
+    );
+    return results;
+  }
+
+  private async matchLine(
+    userId: string,
+    line: ReceiptLineDto,
+    searchable: boolean,
+  ): Promise<ReceiptLineMatchDto> {
+    const expanded = expandReceiptText(line.text);
+    const key = receiptLineKey(line.text);
+    const candidates = new CandidateList();
+
+    if (key) {
+      for (const food of await this.remembered(userId, key)) {
+        candidates.addFood(food, "remembered");
+      }
+    }
+    if (line.code && searchable) {
+      for (const hit of await this.products.findByBarcode(line.code, {
+        missingCheckDigit: true,
+      })) {
+        candidates.addProduct(hit, "barcode");
+      }
+    }
+    if (expanded) {
+      // Catalog foods and USDA search hits compete on the same score: the
+      // share of the line's words found in the name and brand.
+      const words = searchWords(expanded);
+      const scored = [
+        ...(await this.catalog(userId, expanded)).map((food) => ({
+          score: wordScore(
+            words,
+            `${food.foodName} ${food.foodBrand?.brand.brandName ?? ""}`,
+          ),
+          add: () => candidates.addFood(food, "catalog"),
+        })),
+        ...(searchable
+          ? (await this.products.search(expanded, SEARCH_CANDIDATES * 3)).items
+          : []
+        ).map((hit) => ({
+          score: wordScore(words, `${hit.foodName} ${hit.brandName ?? ""}`),
+          add: () => candidates.addProduct(hit, "search"),
+        })),
+      ];
+      // Stable sort: on a tie the catalog food (already imported) wins.
+      scored.sort((a, b) => b.score - a.score);
+      for (const entry of scored) entry.add();
+    }
+    return { text: line.text, expanded, candidates: candidates.list() };
+  }
+
+  /**
+   * Foods this line was confirmed as: the user's own choices first (newest
+   * first), then USDA foods other users chose (most popular first). Other
+   * users' custom foods are never suggested.
+   */
+  private async remembered(
+    userId: string,
+    lineKey: string,
+  ): Promise<FoodSummaryRow[]> {
+    const rows = await this.prisma.receiptLineMatch.findMany({
+      where: {
+        lineKey,
+        OR: [{ userId }, { food: { sourceType: FoodSourceType.USDA_BRANDED } }],
+        food: visibleFoodWhere(userId),
+      },
+      include: { food: { include: FOOD_SUMMARY_INCLUDE } },
+      orderBy: { confirmedAt: "desc" },
+      take: 100,
+    });
+    const mine = rows.filter((row) => row.userId === userId);
+    const votes = new Map<string, { food: FoodSummaryRow; count: number }>();
+    for (const row of rows) {
+      if (row.userId === userId) continue;
+      const entry = votes.get(row.foodId) ?? { food: row.food, count: 0 };
+      entry.count++;
+      votes.set(row.foodId, entry);
+    }
+    const popular = [...votes.values()]
+      .sort((a, b) => b.count - a.count)
+      .map((entry) => entry.food);
+    return [...mine.map((row) => row.food), ...popular];
+  }
+
+  /**
+   * Visible foods whose name or brand shares words with the line, ranked by
+   * the share of words they contain (at least half).
+   */
+  private async catalog(
+    userId: string,
+    expanded: string,
+  ): Promise<FoodSummaryRow[]> {
+    const words = searchWords(expanded).filter((word) => word.length >= 3);
+    if (words.length === 0) return [];
+    const anyWord: Prisma.FoodWhereInput[] = words.flatMap((word) => [
+      { foodName: { contains: word, mode: "insensitive" } },
+      {
+        foodBrand: {
+          brand: { brandName: { contains: word, mode: "insensitive" } },
+        },
+      },
+    ]);
+    const foods = await this.prisma.food.findMany({
+      where: { AND: [visibleFoodWhere(userId), { OR: anyWord }] },
+      include: FOOD_SUMMARY_INCLUDE,
+      take: 50,
+    });
+    return foods
+      .map((food) => {
+        const text = `${food.foodName} ${food.foodBrand?.brand.brandName ?? ""}`;
+        return {
+          food,
+          score: wordScore(words, text),
+          length: text.length,
+        };
+      })
+      .filter((entry) => entry.score >= 0.5)
+      .sort((a, b) => b.score - a.score || a.length - b.length)
+      .slice(0, CATALOG_CANDIDATES)
+      .map((entry) => entry.food);
+  }
+}
+
+/** Share of `words` (3+ letters) that appear in `text`. */
+function wordScore(words: string[], text: string): number {
+  const long = words.filter((word) => word.length >= 3);
+  if (long.length === 0) return 0;
+  const lower = text.toLowerCase();
+  return long.filter((word) => lower.includes(word)).length / long.length;
+}
+
+/**
+ * Ordered, de-duplicated candidates: by foodId or fdcId, and by name +
+ * brand, since USDA lists each package size of a product separately.
+ */
+function nameKey(name: string, brand: string | null | undefined): string {
+  return `name:${name.toLowerCase()}|${(brand ?? "").toLowerCase()}`;
+}
+
+class CandidateList {
+  private readonly items: ReceiptCandidateDto[] = [];
+  private readonly seen = new Set<string>();
+
+  addFood(row: FoodSummaryRow, reason: MatchReason): void {
+    const food = toFoodSummaryDto(row);
+    this.push(
+      {
+        foodId: food.foodId,
+        fdcId: food.fdcId,
+        sourceType: food.sourceType,
+        foodName: food.foodName,
+        brandName: food.brand?.brandName ?? null,
+        categoryName: food.category?.categoryName ?? null,
+        servingSize: food.servingSize,
+        servingSizeUnit: food.servingSizeUnit?.unitName ?? null,
+        reason,
+      },
+      [
+        `food:${food.foodId}`,
+        ...(food.fdcId ? [`fdc:${food.fdcId}`] : []),
+        nameKey(food.foodName, food.brand?.brandName),
+      ],
+    );
+  }
+
+  addProduct(hit: UsdaSearchResultDto, reason: MatchReason): void {
+    this.push(
+      {
+        foodId: hit.foodId,
+        fdcId: hit.fdcId,
+        sourceType: FoodSourceType.USDA_BRANDED,
+        foodName: hit.foodName,
+        brandName: hit.brandName,
+        categoryName: hit.categoryName,
+        servingSize: hit.servingSize,
+        servingSizeUnit: hit.servingSizeUnit,
+        reason,
+      },
+      [
+        `fdc:${hit.fdcId}`,
+        ...(hit.foodId ? [`food:${hit.foodId}`] : []),
+        nameKey(hit.foodName, hit.brandName),
+      ],
+    );
+  }
+
+  list(): ReceiptCandidateDto[] {
+    return this.items.slice(0, MAX_CANDIDATES);
+  }
+
+  private push(candidate: ReceiptCandidateDto, keys: string[]): void {
+    if (keys.some((key) => this.seen.has(key))) return;
+    keys.forEach((key) => this.seen.add(key));
+    this.items.push(candidate);
+  }
+}

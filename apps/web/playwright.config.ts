@@ -37,9 +37,10 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      // Migrate + seed the e2e database, then serve the built API.
+      // Migrate + seed the e2e database, load the sample USDA copy
+      // (apps/api/test/fixtures/fdc-bulk-sample), then serve the built API.
       command:
-        "pnpm --filter api db:migrate:deploy && pnpm --filter api db:seed && pnpm --filter api start:prod",
+        "pnpm --filter api db:migrate:deploy && pnpm --filter api db:seed && pnpm --filter api db:load-usda test/fixtures/fdc-bulk-sample && pnpm --filter api start:prod",
       url: `${API_URL}/health`,
       reuseExistingServer: false,
       timeout: 120_000,

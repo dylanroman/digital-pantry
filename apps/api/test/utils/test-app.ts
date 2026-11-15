@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { join } from "node:path";
 
 import { INestApplication } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
@@ -6,6 +8,7 @@ import { Test, TestingModuleBuilder } from "@nestjs/testing";
 import request from "supertest";
 import type { App } from "supertest/types";
 
+import { loadFdcProducts } from "../../prisma/fdc-products-loader";
 import { seedCatalog } from "../../prisma/seed-catalog";
 import { AppModule } from "../../src/app.module";
 import { configureApp } from "../../src/app.setup";
@@ -46,6 +49,8 @@ export async function createTestApp(
 
 // `category` is USDA reference data loaded by a migration, so it's not reset.
 const TABLES = [
+  "receipt_line_match",
+  "fdc_product",
   "pantry_food_note",
   "pantry_food",
   "food_category",
@@ -65,6 +70,9 @@ const TABLES = [
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} CASCADE`,
+  );
+  await prisma.$executeRawUnsafe(
+    "REFRESH MATERIALIZED VIEW fdc_product_search",
   );
   await seedCatalog(prisma);
 }
@@ -158,5 +166,14 @@ export function createUserFood(
       foodName,
       userFood: { create: { createdBy } },
     },
+  });
+}
+
+/** Loads test/fixtures/fdc-bulk-sample into the local USDA copy. */
+export function loadSampleFdcProducts(prisma: PrismaService) {
+  const dir = join(__dirname, "../fixtures/fdc-bulk-sample");
+  return loadFdcProducts(prisma, {
+    brandedFood: () => createReadStream(join(dir, "branded_food.csv")),
+    food: () => createReadStream(join(dir, "food.csv")),
   });
 }

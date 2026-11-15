@@ -22,8 +22,10 @@ import { Prisma } from "../../generated/prisma/client";
 import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors";
 import { PrismaService } from "../../prisma/prisma.service";
 import { PantryAccessService } from "../pantry-access.service";
+import { receiptLineKey } from "../../receipts/receipt-text";
 import {
   AddPantryFoodDto,
+  BulkAddPantryFoodsDto,
   ConsumePantryFoodDto,
   ConsumeResultDto,
   ListPantryFoodsQueryDto,
@@ -167,6 +169,103 @@ export class PantryFoodsService {
     }
   }
 
+  /**
+   * Adds several foods at once (e.g. from a receipt). Unlike `add`, a food
+   * already in the pantry has the amount added to its quantity, and the same
+   * food listed twice is added once with the amounts summed. USDA foods given
+   * by fdcId are imported first. Receipt lines are remembered for matching.
+   */
+  async addMany(
+    userId: string,
+    pantryId: string,
+    dto: BulkAddPantryFoodsDto,
+  ): Promise<PantryFoodDto[]> {
+    dto.items.forEach((item, index) => {
+      if ((item.foodId === undefined) === (item.fdcId === undefined)) {
+        throw validationError(
+          `items.${index}.foodId`,
+          "Provide exactly one of foodId or fdcId",
+        );
+      }
+    });
+    await this.access.requireMember(pantryId, userId);
+
+    // Resolve fdcIds (local first, imported if missing), one at a time to
+    // spare the FDC rate limit.
+    const items: { foodId: string; quantity: string; receiptLine?: string }[] =
+      [];
+    for (const item of dto.items) {
+      const foodId =
+        item.fdcId !== undefined
+          ? (await this.usdaFoods.findOrImport(item.fdcId)).foodId
+          : item.foodId!;
+      items.push({
+        foodId,
+        quantity: item.quantity,
+        receiptLine: item.receiptLine,
+      });
+    }
+
+    const foodIds = [...new Set(items.map((item) => item.foodId))];
+    const visible = await this.prisma.food.findMany({
+      where: { AND: [{ foodId: { in: foodIds } }, visibleFoodWhere(userId)] },
+      select: { foodId: true },
+    });
+    const visibleIds = new Set(visible.map((food) => food.foodId));
+    const missing = items.findIndex((item) => !visibleIds.has(item.foodId));
+    if (missing >= 0) {
+      throw new NotFoundException(`Food not found (items.${missing})`);
+    }
+
+    const totals = new Map<string, Prisma.Decimal>();
+    for (const item of items) {
+      const current = totals.get(item.foodId) ?? toDecimal("0");
+      totals.set(item.foodId, current.plus(toDecimal(item.quantity)));
+    }
+    const remembered = new Map<string, string>();
+    for (const item of items) {
+      const key = item.receiptLine ? receiptLineKey(item.receiptLine) : null;
+      if (key) remembered.set(key, item.foodId);
+    }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        for (const [foodId, amount] of totals) {
+          await tx.pantryFood.upsert({
+            where: { pantryId_foodId: { pantryId, foodId } },
+            create: { pantryId, foodId, quantity: amount },
+            update: { quantity: { increment: amount } },
+          });
+        }
+        for (const [lineKey, foodId] of remembered) {
+          await tx.receiptLineMatch.upsert({
+            where: { userId_lineKey: { userId, lineKey } },
+            create: { userId, lineKey, foodId },
+            update: { foodId, confirmedAt: new Date() },
+          });
+        }
+      });
+    } catch (error) {
+      if (isNumericOverflow(error)) {
+        throw validationError(
+          "items",
+          "The new quantity would be larger than 999999999.999",
+        );
+      }
+      if (isPrismaError(error, PrismaErrorCode.ForeignKeyConstraint)) {
+        throw new NotFoundException("Food not found");
+      }
+      throw error;
+    }
+
+    const rows = await this.prisma.pantryFood.findMany({
+      where: { pantryId, foodId: { in: foodIds } },
+      include: INCLUDE_FOOD,
+      orderBy: [{ food: { foodName: "asc" } }, { foodId: "asc" }],
+    });
+    return rows.map(toPantryFoodDto);
+  }
+
   /** Sets the absolute quantity. 0 is allowed and keeps the row. */
   /**
    * Sets the absolute quantity and/or the note. A null or blank note removes
@@ -280,4 +379,18 @@ export class PantryFoodsService {
       };
     });
   }
+}
+
+/** Postgres "numeric field overflow" (22003), e.g. DECIMAL(12,3) exceeded. */
+function isNumericOverflow(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === "P2020") return true; // value out of range
+  const meta = error.meta as
+    { driverAdapterError?: { cause?: Record<string, unknown> } } | undefined;
+  const cause = meta?.driverAdapterError?.cause;
+  return (
+    cause?.originalCode === "22003" ||
+    cause?.code === "22003" ||
+    /numeric field overflow/i.test(error.message)
+  );
 }

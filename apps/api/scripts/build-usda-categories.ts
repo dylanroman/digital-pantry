@@ -15,50 +15,10 @@ import {
   categoryKey,
   normalizeCategoryName,
 } from "../src/catalog/categories/category-name";
+import { csvRows } from "../prisma/csv";
 
 const dataset = process.argv[2] ?? "unknown";
 const minFoods = Number(process.argv[3] ?? 100);
-
-/** Minimal streaming RFC 4180 CSV parser (quoted fields may contain newlines). */
-async function* csvRows(
-  stream: NodeJS.ReadableStream,
-): AsyncGenerator<string[]> {
-  let field = "";
-  let row: string[] = [];
-  let quoted = false;
-  let pendingQuote = false;
-  for await (const chunk of stream) {
-    for (const ch of chunk.toString()) {
-      if (quoted) {
-        if (pendingQuote) {
-          pendingQuote = false;
-          if (ch === '"') {
-            field += '"';
-            continue;
-          }
-          quoted = false;
-        } else if (ch === '"') {
-          pendingQuote = true;
-          continue;
-        } else {
-          field += ch;
-          continue;
-        }
-      }
-      if (ch === '"') quoted = true;
-      else if (ch === ",") {
-        row.push(field);
-        field = "";
-      } else if (ch === "\n") {
-        row.push(field.replace(/\r$/, ""));
-        yield row;
-        row = [];
-        field = "";
-      } else field += ch;
-    }
-  }
-  if (field || row.length) yield [...row, field];
-}
 
 async function main() {
   let header: string[] | null = null;
