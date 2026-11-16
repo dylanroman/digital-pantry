@@ -85,7 +85,7 @@ describe("Database constraints (e2e)", () => {
       data: { firstName: "X", lastName: "Y" },
     });
     const emailDup = ctx.prisma.userAuth.create({
-      data: { userId: other.userId, email: owner.email, passwordHash: "x" },
+      data: { userId: other.userId, email: owner.email },
     });
     expect(await prismaCode(emailDup)).toBe("P2002");
 
@@ -120,7 +120,16 @@ describe("Database constraints (e2e)", () => {
         data: {
           userId: randomUUID(),
           email: "orphan@example.com",
-          passwordHash: "x",
+        },
+      }),
+      prisma.userPassword.create({
+        data: { userId: randomUUID(), passwordHash: "x" },
+      }),
+      prisma.userOAuthAccount.create({
+        data: {
+          provider: "GOOGLE",
+          providerSubject: "orphan-sub",
+          userId: randomUUID(),
         },
       }),
       prisma.foodBrand.create({

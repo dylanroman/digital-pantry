@@ -3,9 +3,12 @@
 export const LOGIN_PATH = "/login";
 export const SIGNUP_PATH = "/signup";
 export const HOME_PATH = "/pantries";
+export const ACCOUNT_PATH = "/account";
+/** Confirm an existing account's password to link Google. */
+export const LINK_GOOGLE_PATH = "/link-google";
 export const SESSION_COOKIE = "dp_session";
 
-const AUTH_PAGES = new Set([LOGIN_PATH, SIGNUP_PATH]);
+const AUTH_PAGES = new Set([LOGIN_PATH, SIGNUP_PATH, LINK_GOOGLE_PATH]);
 const PUBLIC_PREFIXES = ["/auth/"];
 
 export function isAuthPage(pathname: string): boolean {

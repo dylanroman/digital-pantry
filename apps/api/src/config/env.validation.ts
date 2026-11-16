@@ -123,6 +123,27 @@ export class EnvironmentVariables {
   @Min(1000)
   @Max(60_000)
   FDC_TIMEOUT_MS = 20_000;
+
+  /**
+   * OAuth client id from Google Cloud Console. Optional: without it, the
+   * "Sign in with Google" endpoints return 503 GOOGLE_SIGN_IN_DISABLED.
+   * The API only verifies Google ID tokens, so it never needs the secret.
+   */
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
+  )
+  @IsOptional()
+  @IsString()
+  GOOGLE_CLIENT_ID?: string;
+
+  /** Google's public signing keys (overridden in browser tests). */
+  @IsUrl({ require_tld: false, protocols: ["https", "http"] })
+  GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+
+  /** Accepted `iss` values of Google ID tokens, comma-separated. */
+  @IsString()
+  @IsNotEmpty()
+  GOOGLE_ISSUERS = "https://accounts.google.com,accounts.google.com";
 }
 
 const PLACEHOLDER_SECRET_PATTERN = /change-me/i;

@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v8): source of truth for the database design.
+    %% Digital Pantry ERD (v9): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -24,10 +24,24 @@ erDiagram
     %%   generic foods keep their nutrients per 100 g (FdcProductNutrient).
     %% v8: FoodBarcode, a food's optional barcode, set when a branded USDA
     %%   food is imported, so scanning a package finds it in a pantry.
+    %% v9: Sign in with Google. The password moves to UserPassword (users who
+    %%   sign up with Google have none); UserOAuthAccount links a Google
+    %%   account (by Google's stable user id) to a user.
     UserAuth {
         uuid user_id PK, FK
         string email UK
+    }
+
+    UserPassword {
+        uuid user_id PK, FK "argon2id; none for Google-only users"
         string password_hash
+    }
+
+    UserOAuthAccount {
+        enum provider PK "GOOGLE"
+        string provider_subject PK "Google's user id (sub)"
+        uuid user_id FK "unique with provider"
+        timestamp linked_at
     }
 
     User {
@@ -183,6 +197,8 @@ erDiagram
     }
 
     User ||--|| UserAuth : "authenticates with"
+    UserAuth ||--o| UserPassword : "has password (optional)"
+    User ||--o{ UserOAuthAccount : "signs in with (Google)"
     User ||--o{ Pantry : "owns (owner_id)"
     User ||--o{ PantryMember : "is member"
     Pantry ||--o{ PantryMember : "has members"

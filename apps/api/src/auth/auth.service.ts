@@ -37,8 +37,8 @@ export class AuthService {
   ) {}
 
   /**
-   * Creates the User and UserAuth rows with the same UUID in one transaction,
-   * so a user can never exist without credentials (or vice versa).
+   * Creates the User, UserAuth and UserPassword rows with the same UUID in
+   * one transaction, so a user can never exist without credentials.
    */
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
     const email = normalizeEmail(dto.email);
@@ -57,7 +57,9 @@ export class AuthService {
         const created = await tx.user.create({
           data: { userId, firstName: dto.firstName, lastName: dto.lastName },
         });
-        await tx.userAuth.create({ data: { userId, email, passwordHash } });
+        await tx.userAuth.create({
+          data: { userId, email, password: { create: { passwordHash } } },
+        });
         return created;
       });
 
@@ -74,31 +76,66 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {
     const email = normalizeEmail(dto.email);
+    const user = await this.verifyPassword(email, dto.password);
+    return this.issueToken(toUserProfileDto({ ...user, auth: { email } }));
+  }
+
+  /**
+   * Checks an email + password. Accounts without a password (signed up with
+   * Google) fail the same way as wrong passwords, after the same work, so
+   * responses don't reveal which accounts exist or how they sign in.
+   */
+  async verifyPassword(
+    email: string,
+    password: string,
+  ): Promise<{
+    userId: string;
+    firstName: string;
+    lastName: string;
+    createdAt: Date;
+  }> {
     const auth = await this.prisma.userAuth.findUnique({
       where: { email },
-      include: { user: true },
+      include: { user: true, password: true },
     });
 
-    if (!auth) {
-      await this.passwords.verifyAgainstDummy(dto.password);
+    if (!auth?.password) {
+      await this.passwords.verifyAgainstDummy(password);
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    const valid = await this.passwords.verify(auth.passwordHash, dto.password);
+    const { passwordHash } = auth.password;
+    const valid = await this.passwords.verify(passwordHash, password);
     if (!valid) throw new UnauthorizedException(INVALID_CREDENTIALS);
 
-    if (this.passwords.needsRehash(auth.passwordHash)) {
-      const passwordHash = await this.passwords.hash(dto.password);
-      await this.prisma.userAuth.update({
+    if (this.passwords.needsRehash(passwordHash)) {
+      await this.prisma.userPassword.update({
         where: { userId: auth.userId },
-        data: { passwordHash },
+        data: { passwordHash: await this.passwords.hash(password) },
       });
     }
-
-    return this.issueToken(toUserProfileDto({ ...auth.user, auth: { email } }));
+    return auth.user;
   }
 
-  private async issueToken(user: UserProfileDto): Promise<AuthResponseDto> {
+  /** Adds a password to an account that has none (signed up with Google). */
+  async setPassword(userId: string, password: string): Promise<void> {
+    const passwordHash = await this.passwords.hash(password);
+    try {
+      await this.prisma.userPassword.create({
+        data: { userId, passwordHash },
+      });
+    } catch (error) {
+      if (isPrismaError(error, PrismaErrorCode.UniqueConstraint)) {
+        throw new ConflictException({
+          code: "PASSWORD_ALREADY_SET",
+          message: "This account already has a password",
+        });
+      }
+      throw error;
+    }
+  }
+
+  async issueToken(user: UserProfileDto): Promise<AuthResponseDto> {
     const payload: AccessTokenPayload = { sub: user.userId };
     const accessToken = await this.jwt.signAsync(payload);
     return {

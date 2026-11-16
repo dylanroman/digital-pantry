@@ -20,7 +20,8 @@ function setup() {
     userAuth: { create: jest.fn() },
   };
   const prisma = {
-    userAuth: { findUnique: jest.fn(), update: jest.fn() },
+    userAuth: { findUnique: jest.fn() },
+    userPassword: { update: jest.fn(), create: jest.fn() },
     $transaction: jest.fn(
       (fn: (client: typeof tx) => Promise<unknown>): Promise<unknown> => fn(tx),
     ),
@@ -56,7 +57,7 @@ describe("AuthService", () => {
   });
 
   describe("register", () => {
-    it("creates User and UserAuth with the same UUID inside one transaction", async () => {
+    it("creates User, UserAuth and the password with the same UUID inside one transaction", async () => {
       const { service, prisma, tx, passwords, jwt } = setup();
       prisma.userAuth.findUnique.mockResolvedValue(null);
       tx.user.create.mockImplementation(({ data }) =>
@@ -71,7 +72,7 @@ describe("AuthService", () => {
         data: {
           userId,
           email: "ada@example.com",
-          passwordHash: "$argon2id$hash",
+          password: { create: { passwordHash: "$argon2id$hash" } },
         },
       });
       expect(passwords.hash).toHaveBeenCalledWith("Correct-Horse-42");
@@ -119,7 +120,7 @@ describe("AuthService", () => {
     const authRow = {
       userId: USER_ID,
       email: "ada@example.com",
-      passwordHash: "$argon2id$stored",
+      password: { userId: USER_ID, passwordHash: "$argon2id$stored" },
       user: {
         userId: USER_ID,
         firstName: "Ada",
@@ -166,6 +167,24 @@ describe("AuthService", () => {
       expect(passwords.verifyAgainstDummy).toHaveBeenCalledWith("x");
     });
 
+    it("rejects an account without a password (Google-only) like a wrong password", async () => {
+      const { service, prisma, passwords } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue({
+        ...authRow,
+        password: null,
+      });
+      await expect(
+        service.login({
+          email: "ada@example.com",
+          password: "Correct-Horse-42",
+        }),
+      ).rejects.toThrow(new UnauthorizedException("Invalid email or password"));
+      expect(passwords.verifyAgainstDummy).toHaveBeenCalledWith(
+        "Correct-Horse-42",
+      );
+      expect(passwords.verify).not.toHaveBeenCalled();
+    });
+
     it("upgrades outdated hashes after a successful login", async () => {
       const { service, prisma, passwords } = setup();
       prisma.userAuth.findUnique.mockResolvedValue(authRow);
@@ -175,10 +194,33 @@ describe("AuthService", () => {
         email: "ada@example.com",
         password: "Correct-Horse-42",
       });
-      expect(prisma.userAuth.update).toHaveBeenCalledWith({
+      expect(prisma.userPassword.update).toHaveBeenCalledWith({
         where: { userId: USER_ID },
         data: { passwordHash: "$argon2id$hash" },
       });
+    });
+  });
+
+  describe("setPassword", () => {
+    it("adds a hashed password", async () => {
+      const { service, prisma } = setup();
+      await service.setPassword(USER_ID, "Correct-Horse-42");
+      expect(prisma.userPassword.create).toHaveBeenCalledWith({
+        data: { userId: USER_ID, passwordHash: "$argon2id$hash" },
+      });
+    });
+
+    it("refuses when the account already has one", async () => {
+      const { service, prisma } = setup();
+      prisma.userPassword.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "test",
+        }),
+      );
+      await expect(
+        service.setPassword(USER_ID, "Correct-Horse-42"),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });

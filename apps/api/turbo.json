@@ -1,9 +1,13 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "build": {
-      "outputs": ["dist/**"]
+      "outputs": [
+        "dist/**"
+      ]
     },
     "dev": {
       "env": [
@@ -22,7 +26,10 @@
         "TRUST_PROXY",
         "FDC_API_KEY",
         "FDC_API_BASE_URL",
-        "FDC_TIMEOUT_MS"
+        "FDC_TIMEOUT_MS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_JWKS_URL",
+        "GOOGLE_ISSUERS"
       ]
     },
     "test": {
@@ -30,7 +37,10 @@
     },
     "test:e2e": {
       "cache": false,
-      "env": ["NODE_ENV", "DATABASE_URL"]
+      "env": [
+        "NODE_ENV",
+        "DATABASE_URL"
+      ]
     }
   }
 }

@@ -10,6 +10,9 @@ import { defineConfig, devices } from "@playwright/test";
 const API_PORT = 4100;
 const WEB_PORT = 3100;
 const MOCK_FDC_PORT = 4199;
+const MOCK_GOOGLE_PORT = 4198;
+const GOOGLE_CLIENT_ID = "e2e-google-client";
+const GOOGLE_CLIENT_SECRET = "e2e-google-secret";
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 const DATABASE_URL =
@@ -30,6 +33,12 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
+    {
+      // Fake Google sign-in: signs real RS256 ID tokens with a test key.
+      command: `node e2e/mock-google-server.mjs ${MOCK_GOOGLE_PORT} ${GOOGLE_CLIENT_ID} ${GOOGLE_CLIENT_SECRET}`,
+      url: `http://localhost:${MOCK_GOOGLE_PORT}/health`,
+      reuseExistingServer: false,
+    },
     {
       // Fake USDA FoodData Central: the API's USDA search/import talks to it.
       command: `node e2e/mock-fdc-server.mjs ${MOCK_FDC_PORT} e2e-fdc-key`,
@@ -55,6 +64,8 @@ export default defineConfig({
         AUTH_RATE_LIMIT_MAX: "1000",
         FDC_API_KEY: "e2e-fdc-key",
         FDC_API_BASE_URL: `http://localhost:${MOCK_FDC_PORT}/fdc/v1`,
+        GOOGLE_CLIENT_ID,
+        GOOGLE_JWKS_URL: `http://localhost:${MOCK_GOOGLE_PORT}/jwks`,
       },
     },
     {
@@ -62,7 +73,13 @@ export default defineConfig({
       url: `http://localhost:${WEB_PORT}/login`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { API_URL },
+      env: {
+        API_URL,
+        GOOGLE_CLIENT_ID,
+        GOOGLE_CLIENT_SECRET,
+        GOOGLE_AUTH_URL: `http://localhost:${MOCK_GOOGLE_PORT}/authorize`,
+        GOOGLE_TOKEN_URL: `http://localhost:${MOCK_GOOGLE_PORT}/token`,
+      },
     },
   ],
 });

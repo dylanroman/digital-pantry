@@ -42,6 +42,22 @@ export interface AuthResponse {
   user: UserProfile;
 }
 
+export interface GoogleSignInResponse {
+  status: "SIGNED_IN" | "ACCOUNT_CREATED" | "LINK_REQUIRED";
+  email: string;
+  auth: AuthResponse | null;
+  linkToken: string | null;
+}
+
+/** How the signed-in user can sign in. */
+export interface SignInMethods {
+  email: string;
+  password: boolean;
+  google: { linked: boolean; linkedAt: string | null };
+  /** Google sign-in is configured on the API. */
+  googleAvailable: boolean;
+}
+
 export interface Pantry {
   pantryId: string;
   pantryName: string;

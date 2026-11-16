@@ -44,15 +44,52 @@ enum UsdaDataType {
   @@map("usda_data_type")
 }
 
-/// UserAuth: credentials, 1:1 with User (shares the same user_id).
+/// UserAuth: sign-in identity, 1:1 with User (shares the same user_id).
+/// Every user has an email; a password and linked Google accounts are
+/// optional (UserPassword, UserOAuthAccount).
 model UserAuth {
+  userId String @id @map("user_id") @db.Uuid
+  email  String @unique @map("email")
+
+  user     User          @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  password UserPassword?
+
+  @@map("user_auth")
+}
+
+/// UserPassword: the user's argon2id password hash, if they have one.
+/// Users who signed up with Google have none.
+model UserPassword {
   userId       String @id @map("user_id") @db.Uuid
-  email        String @unique @map("email")
   passwordHash String @map("password_hash")
+
+  auth UserAuth @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("user_password")
+}
+
+/// External sign-in providers.
+enum AuthProvider {
+  GOOGLE
+
+  @@map("auth_provider")
+}
+
+/// UserOAuthAccount: an external account (e.g. Google) a user signs in
+/// with. provider_subject is the provider's stable user id (Google's `sub`).
+/// One account per provider per user, and each external account belongs to
+/// one user.
+model UserOAuthAccount {
+  provider        AuthProvider @map("provider")
+  providerSubject String       @map("provider_subject")
+  userId          String       @map("user_id") @db.Uuid
+  linkedAt        DateTime     @default(now()) @map("linked_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
 
-  @@map("user_auth")
+  @@id([provider, providerSubject])
+  @@unique([userId, provider])
+  @@map("user_oauth_account")
 }
 
 /// User: profile data.
@@ -63,10 +100,11 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   auth            UserAuth?
+  oauthAccounts   UserOAuthAccount[]
   ownedPantries   Pantry[]
   memberships     PantryMember[]
-  receivedInvites PantryInvite[] @relation("PantryInviteInvitee")
-  sentInvites     PantryInvite[] @relation("PantryInviteInviter")
+  receivedInvites PantryInvite[]     @relation("PantryInviteInvitee")
+  sentInvites     PantryInvite[]     @relation("PantryInviteInviter")
   createdFoods    UserFood[]
   receiptMatches  ReceiptLineMatch[]
 

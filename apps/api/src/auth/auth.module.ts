@@ -7,6 +7,9 @@ import { EnvironmentVariables } from "../config/env.validation";
 import { UsersModule } from "../users/users.module";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { GoogleAuthController } from "./google/google-auth.controller";
+import { GoogleAuthService } from "./google/google-auth.service";
+import { GoogleIdTokenVerifier } from "./google/google-id-token.verifier";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import { PasswordService } from "./password.service";
 
@@ -31,9 +34,11 @@ import { PasswordService } from "./password.service";
       },
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, GoogleAuthController],
   providers: [
     AuthService,
+    GoogleAuthService,
+    GoogleIdTokenVerifier,
     PasswordService,
     JwtAuthGuard,
     { provide: APP_GUARD, useExisting: JwtAuthGuard },

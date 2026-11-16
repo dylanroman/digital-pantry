@@ -21,7 +21,9 @@ import { UserProfileDto } from "../users/dto/user-profile.dto";
 import { UsersService } from "../users/users.service";
 import { AuthService } from "./auth.service";
 import { AuthResponseDto } from "./dto/auth-response.dto";
-import { LoginDto, RegisterDto } from "./dto/auth.dto";
+import { LoginDto, RegisterDto, SetPasswordDto } from "./dto/auth.dto";
+import { SignInMethodsDto } from "./dto/sign-in-methods.dto";
+import { GoogleAuthService } from "./google/google-auth.service";
 
 @ApiTags("Auth")
 @Controller("auth")
@@ -29,6 +31,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly users: UsersService,
+    private readonly google: GoogleAuthService,
   ) {}
 
   @Public()
@@ -59,6 +62,40 @@ export class AuthController {
   )
   login(@Body() dto: LoginDto): Promise<AuthResponseDto> {
     return this.auth.login(dto);
+  }
+
+  @Get("sign-in-methods")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "How the signed-in user can sign in: password and/or Google",
+  })
+  @ApiEnvelopeResponse(SignInMethodsDto)
+  @ApiErrorResponses(HttpStatus.UNAUTHORIZED)
+  signInMethods(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<SignInMethodsDto> {
+    return this.google.signInMethods(user.userId);
+  }
+
+  @Post("password")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Add a password to an account that has none (one created with Google)",
+  })
+  @ApiEnvelopeResponse(SignInMethodsDto)
+  @ApiErrorResponses(
+    HttpStatus.BAD_REQUEST,
+    HttpStatus.UNAUTHORIZED,
+    HttpStatus.CONFLICT,
+  )
+  async setPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SetPasswordDto,
+  ): Promise<SignInMethodsDto> {
+    await this.auth.setPassword(user.userId, dto.password);
+    return this.google.signInMethods(user.userId);
   }
 
   @Get("me")

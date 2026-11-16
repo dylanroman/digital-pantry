@@ -6,7 +6,7 @@ The Next.js front end for the [Digital Pantry API](../api/README.md). It's a sep
 
 | Area             | What you can do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account          | Sign up, log in, log out. Edit your first and last name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Account          | Sign up, log in, log out, or **continue with Google**. Edit your first and last name. On the Account page: connect or disconnect Google, and add a password to an account created with Google.                                                                                                                                                                                                                                                                                                                                |
 | Pantries         | See the pantries you own or belong to, with member and food counts. Create pantries. Accept or decline pending invites.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Pantry dashboard | Summary cards (foods, low stock, members). Search (name, brand, category, notes), filter (low stock, USDA, custom, USDA category) and sort foods. Each food shows its brand, source, category, serving size and note.                                                                                                                                                                                                                                                                                                         |
 | Quantities       | **+** adds one. **−** uses one through the API's consume endpoint; using the last of a food asks first, then removes it. **Edit** (or click the quantity) to set an exact decimal value and the item's note.                                                                                                                                                                                                                                                                                                                  |
@@ -98,6 +98,29 @@ Receipt OCR runs in the browser with [Tesseract.js](https://github.com/naptha/te
 
 Tips for good receipt photos: lay the receipt flat, use even light, fill the frame with the item lines, and take two photos of a long receipt. If a line is misread, fix it under **Receipt text** and choose **Match again**.
 
+## Sign in with Google
+
+Optional. Without the settings below, the Google buttons are hidden.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an **OAuth client ID** of type **Web application** (set up the OAuth consent screen first if asked; the `openid`, `email` and `profile` scopes are enough).
+2. Add an **Authorized redirect URI**: `http://localhost:3000/auth/google/callback` (and your production URL's `/auth/google/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/web/.env.local`, and the same `GOOGLE_CLIENT_ID` in `apps/api/.env`. Restart both apps.
+
+How it works:
+
+- **Continue with Google** goes to [`/auth/google/start`](app/auth/google/start/route.ts), which stores a random `state`, PKCE verifier and `nonce` in a 10-minute httpOnly cookie and redirects to Google.
+- Google redirects back to [`/auth/google/callback`](app/auth/google/callback/route.ts). The server checks `state`, exchanges the code for an ID token (using the client secret, which never reaches the browser), and sends the token to the API, which verifies it.
+- A **new email** gets a new account and is signed in. A **linked** Google account signs in.
+- An email that **already has an account** goes to `/link-google`, where the user enters that account's password once to connect Google. Accounts are never linked by email alone, because emails aren't verified at sign-up.
+- Accounts **created with Google don't need a password**. The Account page says so, and adding one is optional.
+- Signed-in users can **Connect Google** on the Account page (the Google account must use the same email), **disconnect** it (only if the account has a password), and optionally **add a password** if they signed up with Google.
+
+| Variable                                   | Description                                                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client from Google Cloud Console                                                    |
+| `APP_URL`                                  | Public URL used for the redirect URI. Defaults to the request's origin; set it behind a proxy |
+| `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL`      | Google's endpoints. Only changed by the browser tests                                         |
+
 ## Scripts
 
 | Command                                | What it does                                                                  |
@@ -113,9 +136,10 @@ Tips for good receipt photos: lay the receipt flat, use even light, fill the fra
 
 [`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads small samples of USDA's Branded, Foundation and SR Legacy downloads as its local copy.
 
-The suite has 23 tests covering:
+The suite has 28 tests covering:
 
 - sign-up, login, logout, and the redirect back to the page you wanted
+- Sign in with Google against [`e2e/mock-google-server.mjs`](e2e/mock-google-server.mjs), a fake Google that signs real RS256 ID tokens: signing up and back in, an existing account confirming its password to link, connecting (wrong email refused) and disconnecting on the Account page, a Google-only account adding a password, and cancelled or unverified sign-ins
 - API validation errors and expired sessions
 - USDA search (results, categories, **In catalog**, already-in-pantry), adding a hit with a quantity and note
 - adding foods from your catalog, by FoodData Central ID, and as custom foods, and the duplicate-food message

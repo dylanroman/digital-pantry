@@ -8,13 +8,25 @@ import {
 import type { Metadata } from "next";
 
 import { ProfileForm } from "@/components/account/profile-form";
+import { SignInMethods } from "@/components/account/sign-in-methods";
+import { GoogleNotice } from "@/components/auth/google-notice";
 import { PageHeader } from "@/components/page-header";
-import { getCurrentUser } from "@/lib/api/server";
+import { getCurrentUser, serverGet } from "@/lib/api/server";
+import type { SignInMethods as Methods } from "@/lib/api/types";
+import { isGoogleSignInEnabled } from "@/lib/auth/google";
 
 export const metadata: Metadata = { title: "Account" };
 
-export default async function AccountPage() {
-  const user = await getCurrentUser();
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ google?: string }>;
+}) {
+  const [{ google }, user, { data: methods }] = await Promise.all([
+    searchParams,
+    getCurrentUser(),
+    serverGet<Methods>("/auth/sign-in-methods"),
+  ]);
   return (
     <>
       <PageHeader
@@ -22,6 +34,7 @@ export default async function AccountPage() {
         description="Your profile and sign-in details."
       />
       <div className="grid max-w-3xl gap-6">
+        <GoogleNotice reason={google} />
         <Card>
           <CardHeader>
             <CardTitle className="font-display text-xl">Profile</CardTitle>
@@ -55,6 +68,20 @@ export default async function AccountPage() {
                 </dd>
               </div>
             </dl>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-xl">
+              Sign-in methods
+            </CardTitle>
+            <CardDescription>How you log in to Digital Pantry.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SignInMethods
+              methods={methods}
+              googleEnabled={methods.googleAvailable && isGoogleSignInEnabled()}
+            />
           </CardContent>
         </Card>
       </div>

@@ -78,3 +78,26 @@ export class LoginDto {
   @MaxLength(PASSWORD_MAX_LENGTH)
   password: string;
 }
+
+/** Adds a password to an account that has none (signed up with Google). */
+export class SetPasswordDto {
+  @ApiProperty({
+    example: "Correct-Horse-42",
+    minLength: PASSWORD_MIN_LENGTH,
+    maxLength: PASSWORD_MAX_LENGTH,
+    description: PASSWORD_RULES,
+  })
+  @IsString()
+  @MaxLength(PASSWORD_MAX_LENGTH, { message: PASSWORD_RULES })
+  @IsStrongPassword(
+    {
+      minLength: PASSWORD_MIN_LENGTH,
+      minLowercase: 1,
+      minUppercase: 1,
+      minNumbers: 1,
+      minSymbols: 1,
+    },
+    { message: PASSWORD_RULES },
+  )
+  password: string;
+}

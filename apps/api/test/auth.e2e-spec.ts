@@ -52,14 +52,14 @@ describe("Auth & users (e2e)", () => {
 
       const user = await ctx.prisma.user.findUnique({
         where: { userId: data.user.userId },
-        include: { auth: true },
+        include: { auth: { include: { password: true } } },
       });
       expect(user?.auth?.userId).toBe(data.user.userId);
       expect(user?.auth?.email).toBe("ada.lovelace@example.com");
-      expect(user?.auth?.passwordHash).toMatch(
+      expect(user?.auth?.password?.passwordHash).toMatch(
         /^\$argon2id\$v=19\$m=19456,p=1,t=2\$/,
       );
-      expect(user?.auth?.passwordHash).not.toContain(STRONG_PASSWORD);
+      expect(user?.auth?.password?.passwordHash).not.toContain(STRONG_PASSWORD);
     });
 
     it("rejects a duplicate email regardless of case with 409", async () => {
