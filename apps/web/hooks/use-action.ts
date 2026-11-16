@@ -52,7 +52,8 @@ export function useAction() {
   return { pending, run };
 }
 
-function isRedirect(error: unknown): boolean {
+/** Next.js redirects (e.g. an expired session) are thrown and must propagate. */
+export function isRedirect(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&

@@ -34,3 +34,7 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+# Editor settings (personal, not shared)
+.vscode/
+.idea/

@@ -1,11 +1,8 @@
 "use client";
 
 import { Alert } from "@repo/ui/alert";
-import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Card } from "@repo/ui/card";
-import { Input } from "@repo/ui/input";
-import { NativeSelect } from "@repo/ui/native-select";
 import { Textarea } from "@repo/ui/textarea";
 import {
   ArrowLeft,
@@ -14,14 +11,12 @@ import {
   Loader2,
   ReceiptText,
   RotateCcw,
-  Search,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { isGenericUsda } from "@/components/foods/food-meta";
 import { PageHeader } from "@/components/page-header";
 import { useAction } from "@/hooks/use-action";
 import {
@@ -29,14 +24,16 @@ import {
   type BulkItemInput,
   matchReceiptLines,
 } from "@/lib/actions/pantries";
-import type { Pantry, ReceiptCandidate } from "@/lib/api/types";
+import type { Pantry } from "@/lib/api/types";
+import { parseReceiptText } from "@/lib/receipt/parse";
+
 import {
-  addQuantity,
-  compareQuantity,
-  formatQuantity,
-  isValidQuantity,
-} from "@/lib/decimal";
-import { parseReceiptText, type ReceiptItem } from "@/lib/receipt/parse";
+  candidateKey,
+  chosenFood,
+  isAddQuantity,
+  type MatchRow,
+  ReviewRow,
+} from "./match-review";
 
 type ReceiptScannerProps = {
   pantry: Pantry;
@@ -46,42 +43,13 @@ type ReceiptScannerProps = {
 
 type Phase = "start" | "reading" | "matching" | "review";
 
-interface Row {
-  item: ReceiptItem;
-  include: boolean;
-  quantity: string;
-  candidates: ReceiptCandidate[];
-  /** candidateKey() of the chosen food, or "" to skip. */
-  choice: string;
-  expanded: string;
-}
-
-const candidateKey = (c: ReceiptCandidate) =>
-  c.foodId ? `food:${c.foodId}` : `fdc:${c.fdcId}`;
-
-const REASON_LABEL: Record<ReceiptCandidate["reason"], string> = {
-  remembered: "matched before",
-  barcode: "barcode",
-  catalog: "in catalog",
-  search: "USDA",
-};
-
-function candidateLabel(c: ReceiptCandidate): string {
-  const brand = c.brandName ? ` · ${c.brandName}` : "";
-  const reason =
-    c.reason === "search" && isGenericUsda(c.usdaDataType)
-      ? "USDA generic"
-      : REASON_LABEL[c.reason];
-  return `${c.foodName}${brand} (${reason})`;
-}
-
 export function ReceiptScanner({ pantry, stock }: ReceiptScannerProps) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("start");
   const [progress, setProgress] = useState(0);
   const [preview, setPreview] = useState<string>();
   const [text, setText] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<MatchRow[]>([]);
   const [error, setError] = useState<string>();
   const [, startMatching] = useTransition();
   const { pending, run } = useAction();
@@ -146,7 +114,9 @@ export function ReceiptScanner({ pantry, stock }: ReceiptScannerProps) {
           const candidates = line?.candidates ?? [];
           const first = candidates[0];
           return {
-            item,
+            id: item.id,
+            text: item.text,
+            code: item.code,
             include: first !== undefined,
             quantity: String(item.quantity),
             candidates,
@@ -159,37 +129,25 @@ export function ReceiptScanner({ pantry, stock }: ReceiptScannerProps) {
     });
   }
 
-  function updateRow(id: string, change: Partial<Row>) {
+  function updateRow(id: string, change: Partial<MatchRow>) {
     setRows((current) =>
-      current.map((row) => (row.item.id === id ? { ...row, ...change } : row)),
+      current.map((row) => (row.id === id ? { ...row, ...change } : row)),
     );
   }
 
   const chosen = rows.filter((row) => row.include && row.choice);
-  const invalid = chosen.find(
-    (row) =>
-      !isValidQuantity(row.quantity.trim()) ||
-      compareQuantity(row.quantity.trim(), "0") <= 0,
-  );
+  const invalid = chosen.find((row) => !isAddQuantity(row.quantity));
 
   function addAll() {
     if (invalid) {
-      setError(`Check the quantity for "${invalid.item.text}".`);
+      setError(`Check the quantity for "${invalid.text}".`);
       return;
     }
     const items = chosen.flatMap((row): BulkItemInput[] => {
-      const candidate = row.candidates.find(
-        (c) => candidateKey(c) === row.choice,
-      );
-      if (!candidate) return [];
-      const base = {
-        quantity: row.quantity.trim(),
-        receiptLine: row.item.text,
-      };
-      if (candidate.foodId) return [{ ...base, foodId: candidate.foodId }];
-      if (candidate.fdcId !== null)
-        return [{ ...base, fdcId: candidate.fdcId }];
-      return [];
+      const food = chosenFood(row);
+      return food
+        ? [{ ...food, quantity: row.quantity.trim(), receiptLine: row.text }]
+        : [];
     });
     setError(undefined);
     run(() => addPantryFoodsBulk(pantry.pantryId, items), {
@@ -342,9 +300,9 @@ function ReviewList({
   onChange,
   disabled,
 }: {
-  rows: Row[];
+  rows: MatchRow[];
   stock: Record<string, string>;
-  onChange: (id: string, change: Partial<Row>) => void;
+  onChange: (id: string, change: Partial<MatchRow>) => void;
   disabled: boolean;
 }) {
   const matched = list.filter((row) => row.candidates.length > 0).length;
@@ -361,10 +319,10 @@ function ReviewList({
       <ul aria-label="Receipt items" className="space-y-3">
         {list.map((row) => (
           <ReviewRow
-            key={row.item.id}
+            key={row.id}
             row={row}
             stock={current}
-            onChange={(change) => onChange(row.item.id, change)}
+            onChange={(change) => onChange(row.id, change)}
             disabled={disabled}
           />
         ))}
@@ -444,172 +402,5 @@ function StartCard({
         </div>
       </details>
     </Card>
-  );
-}
-
-function ReviewRow({
-  row,
-  stock,
-  onChange,
-  disabled,
-}: {
-  row: Row;
-  stock: Record<string, string>;
-  onChange: (change: Partial<Row>) => void;
-  disabled: boolean;
-}) {
-  const [searchOpen, setSearchOpen] = useState(row.candidates.length === 0);
-  const [query, setQuery] = useState(row.expanded || row.item.text);
-  const [searching, startSearch] = useTransition();
-  const [searchError, setSearchError] = useState<string>();
-  const label = row.item.text;
-  const selected = row.candidates.find((c) => candidateKey(c) === row.choice);
-  const have = selected?.foodId ? stock[selected.foodId] : undefined;
-  const quantityValid =
-    isValidQuantity(row.quantity.trim()) &&
-    compareQuantity(row.quantity.trim(), "0") > 0;
-
-  function search(event: React.FormEvent) {
-    event.preventDefault();
-    const term = query.trim();
-    if (term.length < 2) return;
-    setSearchError(undefined);
-    startSearch(async () => {
-      const result = await matchReceiptLines([{ text: term }]);
-      if (!result.ok) {
-        setSearchError(result.error);
-        return;
-      }
-      const found = result.data[0]?.candidates ?? [];
-      if (found.length === 0) {
-        setSearchError(`Nothing matches “${term}”.`);
-        return;
-      }
-      const keys = new Set(found.map(candidateKey));
-      const first = found[0];
-      onChange({
-        candidates: [
-          ...found,
-          ...row.candidates.filter((c) => !keys.has(candidateKey(c))),
-        ],
-        choice: first ? candidateKey(first) : row.choice,
-        include: true,
-      });
-      setSearchOpen(false);
-    });
-  }
-
-  return (
-    <li
-      className={`rounded-lg border bg-card p-4 transition-opacity ${row.include && row.choice ? "border-border" : "border-dashed border-border opacity-80"}`}
-    >
-      <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          className="mt-1 size-4 accent-[var(--color-primary)]"
-          checked={row.include && row.choice !== ""}
-          disabled={disabled || row.choice === ""}
-          onChange={(event) => onChange({ include: event.target.checked })}
-          aria-label={`Add ${label}`}
-        />
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-mono text-sm break-all">{label}</p>
-            {row.item.code ? (
-              <Badge title="UPC printed on the receipt">
-                UPC {row.item.code}
-              </Badge>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_6rem] sm:gap-3">
-            <NativeSelect
-              aria-label={`Food for ${label}`}
-              value={row.choice}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange({
-                  choice: event.target.value,
-                  include: event.target.value !== "",
-                })
-              }
-            >
-              {row.candidates.map((c) => (
-                <option key={candidateKey(c)} value={candidateKey(c)}>
-                  {candidateLabel(c)}
-                </option>
-              ))}
-              <option value="">
-                {row.candidates.length ? "Skip this line" : "No match yet"}
-              </option>
-            </NativeSelect>
-            <Input
-              aria-label={`Quantity for ${label}`}
-              inputMode="decimal"
-              value={row.quantity}
-              disabled={disabled}
-              aria-invalid={!quantityValid || undefined}
-              onChange={(event) => onChange({ quantity: event.target.value })}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {selected?.categoryName ? (
-              <span>{selected.categoryName}</span>
-            ) : null}
-            {selected?.servingSize && selected.servingSizeUnit ? (
-              <span>
-                Serving {formatQuantity(selected.servingSize)}{" "}
-                {selected.servingSizeUnit}
-              </span>
-            ) : null}
-            {have && quantityValid ? (
-              <span>
-                In pantry: {formatQuantity(have)} →{" "}
-                {formatQuantity(addQuantity(have, row.quantity.trim()))}
-              </span>
-            ) : null}
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              onClick={() => setSearchOpen((open) => !open)}
-              aria-expanded={searchOpen}
-            >
-              <Search className="size-3.5" aria-hidden="true" />
-              {searchOpen ? "Hide search" : "Search for a different food"}
-            </button>
-          </div>
-
-          {searchOpen ? (
-            <form onSubmit={search} className="flex gap-2" role="search">
-              <Input
-                type="search"
-                aria-label={`Search foods for ${label}`}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                maxLength={200}
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                size="sm"
-                className="h-10"
-                disabled={searching || query.trim().length < 2}
-              >
-                {searching ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : null}
-                Search
-              </Button>
-            </form>
-          ) : null}
-          {searchError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {searchError}
-            </p>
-          ) : null}
-        </div>
-      </div>
-    </li>
   );
 }

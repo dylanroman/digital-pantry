@@ -40,6 +40,7 @@ import { FoodDetailsDialog } from "../foods/food-details-dialog";
 import type { FoodLookups } from "../foods/food-fields";
 import { AddFoodDialog } from "./add-food-dialog";
 import { ScanOutDialog } from "./scan-out-dialog";
+import { VoiceDialog } from "./voice-dialog";
 import { MembersPanel } from "./members-panel";
 import { PantryFoodCard } from "./pantry-food-card";
 import { PantrySettings } from "./pantry-settings";
@@ -218,6 +219,11 @@ export function PantryDashboard({
             <ScanOutDialog
               pantryId={pantry.pantryId}
               pantryName={pantry.pantryName}
+            />
+            <VoiceDialog
+              pantryId={pantry.pantryId}
+              pantryName={pantry.pantryName}
+              foods={foods}
             />
             <Button variant="outline" asChild>
               <Link href={`/pantries/${pantry.pantryId}/receipt`}>
