@@ -94,7 +94,12 @@ Searches run when you press Enter or **Search** (not on every keystroke).
 
 The camera and file inputs work on phones, but browsers only allow **live camera** scanning on a secure origin (HTTPS or `localhost`). Opening the dev server by LAN IP (`http://192.168.x.x:3000`) still lets you **scan a photo** and **take a receipt photo**, since those use the phone's normal photo picker. For live barcode scanning on a phone, use HTTPS, e.g. `pnpm --filter web exec next dev --experimental-https`.
 
-Receipt OCR runs in the browser with [Tesseract.js](https://github.com/naptha/tesseract.js). Its worker, WebAssembly engine and English data (about 15 MB, cached by the browser after the first scan) are copied from `node_modules` into `public/tesseract` by `scripts/copy-tesseract-assets.mjs`, which runs before `dev` and `build`. Nothing is fetched from a CDN. Barcodes are read with [ZXing](https://github.com/zxing-js/browser) (UPC-A, UPC-E, EAN-13, EAN-8).
+Receipt OCR runs in the browser with [Tesseract.js](https://github.com/naptha/tesseract.js). Its worker, WebAssembly engine and English data (about 15 MB, cached by the browser after the first scan) are copied from `node_modules` into `public/tesseract` by `scripts/copy-tesseract-assets.mjs`, which runs before `dev` and `build`. Nothing is fetched from a CDN. Barcodes (UPC-A, UPC-E, EAN-13, EAN-8) are read on the device by the browser's built-in `BarcodeDetector` where it exists (Chrome on Android, ChromeOS and macOS), and by [ZXing](https://github.com/zxing-js/browser) elsewhere (Safari, Firefox). For ZXing, [`lib/barcode.ts`](lib/barcode.ts) does extra work so small barcodes still scan:
+
+- **Camera:** asks for an HD stream (1920×1080; phones otherwise default to 640×480, too few pixels for a small barcode) with continuous focus, and alternates between the whole frame and an enlarged crop of the middle, where the guide box is. The barcode doesn't need to fill the box.
+- **Photos:** tries the whole photo at two sizes, then enlarged overlapping crops, so a small, sideways or slightly blurry barcode anywhere in the frame is found (usually in 0.1–0.2 s).
+
+If a barcode won't scan, move closer, add light, or type the number under the bars.
 
 Tips for good receipt photos: lay the receipt flat, use even light, fill the frame with the item lines, and take two photos of a long receipt. If a line is misread, fix it under **Receipt text** and choose **Match again**.
 
@@ -136,7 +141,7 @@ How it works:
 
 [`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads small samples of USDA's Branded, Foundation and SR Legacy downloads as its local copy.
 
-The suite has 28 tests covering:
+The suite has 31 tests covering:
 
 - sign-up, login, logout, and the redirect back to the page you wanted
 - Sign in with Google against [`e2e/mock-google-server.mjs`](e2e/mock-google-server.mjs), a fake Google that signs real RS256 ID tokens: signing up and back in, an existing account confirming its password to link, connecting (wrong email refused) and disconnecting on the Account page, a Google-only account adding a password, and cancelled or unverified sign-ins
@@ -147,6 +152,8 @@ The suite has 28 tests covering:
 - nutrition details, filters (source and category), search over notes, and rename/delete
 - filtering the Foods catalog by USDA category
 - adding by barcode number (unknown, invalid and found barcodes)
+- scanning barcode photos: phone-sized photos with a small, far, sideways or blurry barcode, drawn by [`e2e/barcode-image.ts`](e2e/barcode-image.ts)
+- live camera scanning, with Chromium's fake camera playing a video of a barcode that fills only a quarter or a fifth of the frame
 - scanning a package to use one, then scanning it again (without the leading zero) to remove it
 - receipts: pasting lines, matching, searching for a different food, skipping lines, quantities, adding, and the remembered match plus "In pantry: 2 → 3" on the next scan
 - **real OCR**: a rendered receipt image is read by Tesseract.js in the browser and matched

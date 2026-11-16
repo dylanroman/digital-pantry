@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { barcodePhoto } from "./barcode-image";
 import { createPantryViaUi, expect, test } from "./fixtures";
 
 /** The food chosen for a receipt line (its option text, e.g. "Name · Brand (USDA)"). */
@@ -305,4 +306,37 @@ test("scan a package to use one, then to remove it", async ({
 
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
+});
+
+test("scan barcode photos taken from different distances and angles", async ({
+  page,
+  user: _user,
+}) => {
+  await createPantryViaUi(page, "Photo Barcodes");
+  await page.getByRole("button", { name: "Add food" }).first().click();
+  const dialog = page.getByRole("dialog");
+  // Phone-sized photos (4032×3024) where the barcode is small in the frame.
+  for (const options of [
+    { module: 3 }, // arm's length
+    { module: 2 }, // farther away
+    { module: 3, rotate: 90 as const }, // sideways
+    { module: 3, blur: 2 }, // slightly out of focus
+  ]) {
+    await dialog.getByRole("tab", { name: "My catalog" }).click();
+    await dialog.getByRole("tab", { name: "Barcode" }).click();
+    await dialog.getByLabel("Scan a photo").setInputFiles({
+      name: "barcode.jpg",
+      mimeType: "image/jpeg",
+      buffer: await barcodePhoto(page, "016000124790", options),
+    });
+    // UPC-A shown as 12 digits even when read as EAN-13.
+    await expect(dialog.getByText("Barcode 016000124790")).toBeVisible({
+      timeout: 15_000,
+    });
+  }
+  await expect(
+    dialog
+      .getByRole("list", { name: "Barcode results" })
+      .getByText("Honey Nut Cheerios"),
+  ).toBeVisible();
 });

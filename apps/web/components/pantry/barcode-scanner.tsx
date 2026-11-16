@@ -2,12 +2,16 @@
 
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
-import type { IScannerControls } from "@zxing/browser";
 import { Camera, CameraOff, ImageUp, Loader2, ScanBarcode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { FormField } from "@/components/form-field";
-import { canUseCamera, scanFromCamera, scanFromImage } from "@/lib/barcode";
+import {
+  canUseCamera,
+  scanFromCamera,
+  scanFromImage,
+  type ScannerControls,
+} from "@/lib/barcode";
 
 type BarcodeScannerProps = {
   /** Called with the digits of a scanned or typed barcode. */
@@ -21,7 +25,7 @@ type BarcodeScannerProps = {
  */
 export function BarcodeScanner({ onCode, busy }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
+  const controlsRef = useRef<ScannerControls | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraSupported, setCameraSupported] = useState(false);
@@ -155,14 +159,14 @@ export function BarcodeScanner({ onCode, busy }: BarcodeScannerProps) {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[12%] top-1/2 h-24 -translate-y-1/2 rounded-md border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.25)]"
+            className="pointer-events-none absolute inset-x-[10%] top-1/2 h-[45%] -translate-y-1/2 rounded-md border-2 border-dashed border-white/80"
           />
           <p
             role="status"
             className="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-center text-sm text-white"
           >
             {cameraReady
-              ? "Hold the barcode inside the box"
+              ? "Center the barcode in the box. It doesn't need to fill it. Move closer if it won't scan."
               : "Starting the camera…"}
           </p>
         </div>
