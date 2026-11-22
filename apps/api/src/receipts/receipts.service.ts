@@ -31,10 +31,19 @@ const SEARCH_CANDIDATES = 3;
 /** Lines matched at once (each runs a few queries). */
 const CONCURRENCY = 4;
 
+/** Which parts of the local USDA copy receipt lines can be matched against. */
+interface LocalCopy {
+  /** Printed barcodes (Branded Foods loaded). */
+  barcodes: boolean;
+  /** Name search (any dataset loaded). */
+  search: boolean;
+}
+
 /**
  * Suggests foods for receipt lines. In order: matches people confirmed
  * before (receipt_line_match), a printed barcode, foods already in the
- * catalog, then the local USDA copy (fdc_product).
+ * catalog, then the local USDA copy (fdc_product). Only the local copy is
+ * searched, never the FDC API, so a long receipt can't use up its rate limit.
  */
 @Injectable()
 export class ReceiptsService {
@@ -47,13 +56,17 @@ export class ReceiptsService {
     userId: string,
     lines: ReceiptLineDto[],
   ): Promise<ReceiptLineMatchDto[]> {
-    const searchable = await this.products.isLoaded();
+    const loaded = await this.products.loadedDatasets();
+    const local: LocalCopy = {
+      barcodes: loaded.branded,
+      search: loaded.branded || loaded.generic,
+    };
     const results = new Array<ReceiptLineMatchDto>(lines.length);
     let next = 0;
     const worker = async () => {
       while (next < lines.length) {
         const index = next++;
-        results[index] = await this.matchLine(userId, lines[index], searchable);
+        results[index] = await this.matchLine(userId, lines[index], local);
       }
     };
     await Promise.all(
@@ -65,7 +78,7 @@ export class ReceiptsService {
   private async matchLine(
     userId: string,
     line: ReceiptLineDto,
-    searchable: boolean,
+    local: LocalCopy,
   ): Promise<ReceiptLineMatchDto> {
     const expanded = expandReceiptText(line.text);
     const key = receiptLineKey(line.text);
@@ -76,7 +89,7 @@ export class ReceiptsService {
         candidates.addFood(food, "remembered");
       }
     }
-    if (line.code && searchable) {
+    if (line.code && local.barcodes) {
       for (const hit of await this.products.findByBarcode(line.code, {
         missingCheckDigit: true,
       })) {
@@ -98,7 +111,7 @@ export class ReceiptsService {
           priority: datasetPriority(food.usdaFood?.dataType),
           add: () => candidates.addFood(food, "catalog"),
         })),
-        ...(searchable
+        ...(local.search
           ? (await this.products.search(expanded, SEARCH_CANDIDATES * 3)).items
           : []
         ).map((hit) => ({

@@ -70,30 +70,50 @@ export interface ProductSearchPage {
   items: UsdaSearchResultDto[];
 }
 
+/** Which parts of the local copy `pnpm db:load-usda` has loaded. */
+export interface LoadedDatasets {
+  /** Branded Foods: products, brands and barcodes (~450 MB). */
+  branded: boolean;
+  /** Foundation Foods and/or SR Legacy: generic foods (~10 MB). */
+  generic: boolean;
+}
+
 /**
- * The local copy of USDA FoodData Central branded foods (fdc_product*),
- * loaded with `pnpm db:load-usda`. Searching it costs no USDA API calls.
+ * The local copy of USDA FoodData Central (fdc_product*), loaded with
+ * `pnpm db:load-usda`. Searching it costs no USDA API calls. Any of the
+ * datasets may be loaded: generic foods alone fit a small database, and
+ * branded products then come from the FDC API instead.
  */
 @Injectable()
 export class FdcProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** True once `pnpm db:load-usda` has filled the search view. */
-  async isLoaded(): Promise<boolean> {
-    const rows = await this.prisma.$queryRaw<{ loaded: boolean }[]>`
-      SELECT EXISTS (SELECT 1 FROM fdc_product_search) AS loaded`;
-    return rows[0]?.loaded === true;
+  /** The datasets in the local copy (both false until it's loaded). */
+  async loadedDatasets(): Promise<LoadedDatasets> {
+    // fdc_product is indexed by data_type, so each EXISTS reads one row.
+    const rows = await this.prisma.$queryRaw<LoadedDatasets[]>`
+      SELECT
+        EXISTS (SELECT 1 FROM fdc_product WHERE data_type = 'BRANDED') AS branded,
+        EXISTS (
+          SELECT 1 FROM fdc_product WHERE data_type IN ('FOUNDATION', 'SR_LEGACY')
+        ) AS generic`;
+    return {
+      branded: rows[0]?.branded === true,
+      generic: rows[0]?.generic === true,
+    };
   }
 
   /**
    * Every query word must appear in the name or brand (trigram-indexed
    * substring match), ranked by word similarity. If nothing matches, falls
-   * back to a fuzzy (typo-tolerant) trigram search for the first page.
+   * back to a fuzzy (typo-tolerant) trigram search for the first page,
+   * unless `fuzzy` is false.
    */
   async search(
     text: string,
     limit: number,
     offset = 0,
+    { fuzzy = true }: { fuzzy?: boolean } = {},
   ): Promise<ProductSearchPage> {
     const words = searchWords(text);
     // Stems match singular and plural ("strawberr" finds strawberry and
@@ -160,11 +180,11 @@ export class FdcProductsService {
         items: await this.toResults(exact.map((row) => row.fdc_id)),
       };
     }
-    if (offset > 0) return { total: 0, items: [] };
+    if (offset > 0 || !fuzzy) return { total: 0, items: [] };
 
     // `%>`: word similarity of the query to the text >= the threshold,
     // lowered from pg_trgm's 0.6 so one or two typos still match.
-    const fuzzy = await this.prisma.$transaction(async (tx) => {
+    const similar = await this.prisma.$transaction(async (tx) => {
       // SET can't take a bind parameter; set_config(..., true) is SET LOCAL.
       await tx.$queryRaw`SELECT set_config('pg_trgm.word_similarity_threshold', ${FUZZY_THRESHOLD}, true)`;
       return tx.$queryRaw<{ fdc_id: number }[]>`
@@ -176,8 +196,8 @@ export class FdcProductsService {
         LIMIT ${limit}`;
     });
     return {
-      total: fuzzy.length,
-      items: await this.toResults(fuzzy.map((row) => row.fdc_id)),
+      total: similar.length,
+      items: await this.toResults(similar.map((row) => row.fdc_id)),
     };
   }
 

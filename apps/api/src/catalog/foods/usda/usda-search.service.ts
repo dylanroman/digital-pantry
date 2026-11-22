@@ -25,9 +25,20 @@ export const USDA_SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 200;
 
 /**
- * Searches USDA FoodData Central branded foods (for "Add food" search and
- * barcode lookup). Uses the local copy (fdc_product, `pnpm db:load-usda`)
- * when it's loaded, and the live FDC API otherwise.
+ * With only generic foods in the local copy, at most this many of them lead
+ * the live branded results: enough for "Bananas, raw" to come first without
+ * pushing the products people buy off the first page.
+ */
+export const GENERIC_LEAD = 5;
+
+/**
+ * Searches USDA FoodData Central (for "Add food" search and barcode lookup).
+ * The local copy (fdc_product, `pnpm db:load-usda`) answers whatever it has
+ * loaded, and the live FDC API the rest:
+ * - Branded Foods loaded: everything is local.
+ * - Only generic foods (Foundation / SR Legacy) loaded: generic matches come
+ *   first, then live branded results; barcodes are looked up live.
+ * - Nothing loaded: everything is live.
  */
 @Injectable()
 export class UsdaSearchService {
@@ -49,13 +60,18 @@ export class UsdaSearchService {
     const reachable = (total: number) =>
       Math.min(total, USDA_SEARCH_MAX_PAGE * query.pageSize);
 
-    if (await this.products.isLoaded()) {
+    const loaded = await this.products.loadedDatasets();
+    if (loaded.branded) {
       const page = await this.products.search(
         query.query,
         query.pageSize,
         (query.page - 1) * query.pageSize,
       );
       return Paginated.of(page.items, reachable(page.total), query);
+    }
+    if (loaded.generic) {
+      const { items, total } = await this.genericThenLive(query);
+      return Paginated.of(items, reachable(total), query);
     }
 
     const result = await this.fetch(query);
@@ -64,11 +80,65 @@ export class UsdaSearchService {
   }
 
   /**
+   * One page of [local generic matches..., live branded results...], as if
+   * they were one list, so "Load more" neither skips nor repeats a result.
+   * Generic foods need every word to match (no fuzzy fallback), so a brand
+   * name like "cheerios" doesn't lead with unrelated generic foods.
+   */
+  private async genericThenLive(
+    query: UsdaSearchQueryDto,
+  ): Promise<{ items: UsdaSearchResultDto[]; total: number }> {
+    const { pageSize } = query;
+    const leads = (
+      await this.products.search(query.query, GENERIC_LEAD, 0, {
+        fuzzy: false,
+      })
+    ).items;
+    const offset = (query.page - 1) * pageSize;
+    const items = leads.slice(offset, offset + pageSize);
+
+    // Where this page starts in the live results, and how many it needs.
+    const start = Math.max(0, offset - leads.length);
+    const needed = pageSize - items.length;
+    let live: { foods: FdcSearchFood[]; total: number };
+    try {
+      live = await this.fetchRange(query.query, start, needed, pageSize);
+    } catch (error) {
+      // Generic foods still answer when USDA is down or has no API key.
+      if (items.length === 0) throw error;
+      return { items, total: leads.length };
+    }
+    items.push(...(await this.toResults(live.foods)));
+    return { items, total: leads.length + live.total };
+  }
+
+  /**
+   * `count` live results from position `start` (0-based), fetched as FDC
+   * pages of `pageSize`; a range across two pages fetches both (cached).
+   * With `count` 0, it still fetches one page for the total.
+   */
+  private async fetchRange(
+    text: string,
+    start: number,
+    count: number,
+    pageSize: number,
+  ): Promise<{ foods: FdcSearchFood[]; total: number }> {
+    const page = Math.floor(start / pageSize) + 1;
+    const first = await this.fetch({ query: text, page, pageSize });
+    let foods = first.foods.slice(start % pageSize);
+    if (foods.length < count && page * pageSize < first.totalHits) {
+      const next = await this.fetch({ query: text, page: page + 1, pageSize });
+      foods = foods.concat(next.foods);
+    }
+    return { foods: foods.slice(0, count), total: first.totalHits };
+  }
+
+  /**
    * Products with this barcode (UPC-A, UPC-E, EAN-8/13 or GTIN-14). Usually
-   * one; empty if USDA doesn't have it.
+   * one; empty if USDA doesn't have it. Only branded products have barcodes.
    */
   async findByBarcode(code: string): Promise<UsdaSearchResultDto[]> {
-    if (await this.products.isLoaded()) {
+    if ((await this.products.loadedDatasets()).branded) {
       return this.products.findByBarcode(code);
     }
     // FDC's search matches barcodes too; keep only exact barcode hits.
