@@ -8,6 +8,7 @@ import {
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
+import { httpGet } from "../../common/utils/http";
 import type { EnvironmentVariables } from "../../config/env.validation";
 
 /** What we use from a verified Google ID token. */
@@ -193,7 +194,7 @@ export class GoogleIdTokenVerifier {
 
   /** Overridable in tests. */
   protected async fetchJwks(): Promise<Jwks> {
-    const response = await fetch(
+    const response = await httpGet(
       this.config.get("GOOGLE_JWKS_URL", { infer: true }),
       { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
     );

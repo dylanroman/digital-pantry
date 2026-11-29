@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
+import { httpGet, type HttpResponse } from "../../../common/utils/http";
 import type { EnvironmentVariables } from "../../../config/env.validation";
 import {
   type FdcFood,
@@ -72,11 +73,9 @@ export class FdcClient {
     const search = new URLSearchParams(params).toString();
     const url = `${baseUrl}${path}${search ? `?${search}` : ""}`;
 
-    // Typed from fetch, not the global `Response`: @types/node leaves that
-    // empty when it expects a DOM lib, and Vercel's build type-checks so.
-    let response: Awaited<ReturnType<typeof fetch>>;
+    let response: HttpResponse;
     try {
-      response = await fetch(url, {
+      response = await httpGet(url, {
         headers: { "X-Api-Key": apiKey, Accept: "application/json" },
         signal: AbortSignal.timeout(timeoutMs),
       });
