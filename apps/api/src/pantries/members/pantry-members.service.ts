@@ -9,10 +9,10 @@ import {
   Paginated,
   PaginationQueryDto,
   toSkipTake,
-} from "../../common/dto/pagination.dto";
-import { PrismaService } from "../../prisma/prisma.service";
-import { PantryAccessService } from "../pantry-access.service";
-import { PantryMemberDto } from "./dto/member.dto";
+} from "../../common/dto/pagination.dto.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { PantryAccessService } from "../pantry-access.service.js";
+import { PantryMemberDto } from "./dto/member.dto.js";
 
 @Injectable()
 export class PantryMembersService {

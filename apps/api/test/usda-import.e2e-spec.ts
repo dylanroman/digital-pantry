@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import {
   FdcClient,
   UsdaUnavailableError,
-} from "../src/catalog/foods/usda/fdc.client";
-import type { FdcFood } from "../src/catalog/foods/usda/fdc.types";
-import { FOODS, NUTRIENTS, UNITS } from "../prisma/seed-data";
-import cheerios from "./fixtures/fdc-branded-2517161.json";
+} from "../src/catalog/foods/usda/fdc.client.js";
+import type { FdcFood } from "../src/catalog/foods/usda/fdc.types.js";
+import { FOODS, NUTRIENTS, UNITS } from "../prisma/seed-data.js";
+import cheerios from "./fixtures/fdc-branded-2517161.json" with { type: "json" };
 import {
   createPantry,
   createTestApp,
@@ -14,7 +14,7 @@ import {
   type RegisteredUser,
   resetDatabase,
   type TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 /** In-memory stand-in for USDA FoodData Central (no network in tests). */
 class FakeFdcClient {

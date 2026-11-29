@@ -15,16 +15,19 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
-import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Paginated, PaginationQueryDto } from "../../common/dto/pagination.dto";
-import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe";
+import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
+import {
+  Paginated,
+  PaginationQueryDto,
+} from "../../common/dto/pagination.dto.js";
+import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe.js";
 import {
   ApiErrorResponses,
   ApiPaginatedResponse,
-} from "../../common/swagger/api-responses.decorator";
-import { PantryMemberDto } from "./dto/member.dto";
-import { PantryMembersService } from "./pantry-members.service";
+} from "../../common/swagger/api-responses.decorator.js";
+import { PantryMemberDto } from "./dto/member.dto.js";
+import { PantryMembersService } from "./pantry-members.service.js";
 
 @ApiTags("Pantry members")
 @ApiBearerAuth()

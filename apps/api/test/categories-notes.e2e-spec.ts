@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { FOODS } from "../prisma/seed-data";
-import usdaCategories from "../prisma/data/usda-branded-food-categories.json";
+import { FOODS } from "../prisma/seed-data.js";
+import usdaCategories from "../prisma/data/usda-branded-food-categories.json" with { type: "json" };
 import {
   createPantry,
   createTestApp,
@@ -9,7 +9,7 @@ import {
   type RegisteredUser,
   resetDatabase,
   type TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 describe("USDA categories (e2e)", () => {
   let ctx: TestContext;

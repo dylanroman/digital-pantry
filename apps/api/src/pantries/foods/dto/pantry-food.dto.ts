@@ -17,13 +17,13 @@ import {
   ValidateNested,
 } from "class-validator";
 
-import { FoodSummaryDto } from "../../../catalog/foods/dto/food.dto";
-import { SortOrderQueryDto } from "../../../common/dto/pagination.dto";
-import { trimString } from "../../../common/utils/normalize";
+import { FoodSummaryDto } from "../../../catalog/foods/dto/food.dto.js";
+import { SortOrderQueryDto } from "../../../common/dto/pagination.dto.js";
+import { trimString } from "../../../common/utils/normalize.js";
 import {
   DecimalAmountOptions,
   IsDecimalAmount,
-} from "../../../common/validation/is-decimal-amount.decorator";
+} from "../../../common/validation/is-decimal-amount.decorator.js";
 
 /** PantryFood.quantity is DECIMAL(12,3). */
 export const QUANTITY_SCALE = 3;

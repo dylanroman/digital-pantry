@@ -6,12 +6,12 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
 
-import { Public } from "../common/decorators/public.decorator";
+import { Public } from "../common/decorators/public.decorator.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
-} from "../common/swagger/api-responses.decorator";
-import { PrismaService } from "../prisma/prisma.service";
+} from "../common/swagger/api-responses.decorator.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 export class HealthDto {
   @ApiProperty({ example: "ok" })

@@ -18,6 +18,6 @@ module.exports = {
   ],
   coverageDirectory: "./coverage",
   // Decorator metadata, normally loaded by @nestjs/core.
-  setupFiles: ["reflect-metadata"],
+  setupFiles: ["reflect-metadata", "<rootDir>/test/setup/jest-global.ts"],
   testEnvironment: "node",
 };

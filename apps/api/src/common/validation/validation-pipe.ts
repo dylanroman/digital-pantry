@@ -1,6 +1,6 @@
 import { ValidationPipe } from "@nestjs/common";
 
-import { validationExceptionFactory } from "./validation-exception.factory";
+import { validationExceptionFactory } from "./validation-exception.factory.js";
 
 /**
  * Global validation: DTO-only input, unknown fields rejected (400),

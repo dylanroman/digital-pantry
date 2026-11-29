@@ -8,10 +8,10 @@ import {
   MaxLength,
 } from "class-validator";
 
-import { SortOrderQueryDto } from "../../common/dto/pagination.dto";
-import { trimString } from "../../common/utils/normalize";
-import { PANTRY_ROLES } from "../pantry-access.service";
-import type { PantryRole } from "../pantry-access.service";
+import { SortOrderQueryDto } from "../../common/dto/pagination.dto.js";
+import { trimString } from "../../common/utils/normalize.js";
+import { PANTRY_ROLES } from "../pantry-access.service.js";
+import type { PantryRole } from "../pantry-access.service.js";
 
 export class CreatePantryDto {
   @ApiProperty({ example: "Home Kitchen", maxLength: 100 })

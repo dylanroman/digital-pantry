@@ -3,8 +3,11 @@ import { ApiProperty } from "@nestjs/swagger";
 import {
   decimalToString,
   type DecimalLike,
-} from "../../../common/utils/decimal";
-import { FoodSourceType, UsdaDataType } from "../../../generated/prisma/client";
+} from "../../../common/utils/decimal.js";
+import {
+  FoodSourceType,
+  UsdaDataType,
+} from "../../../generated/prisma/client.js";
 import {
   BrandDto,
   type BrandRow,
@@ -17,7 +20,7 @@ import {
   toUnitDto,
   UnitDto,
   type UnitRow,
-} from "../../dto/catalog.dto";
+} from "../../dto/catalog.dto.js";
 
 export const FOOD_SOURCE_TYPES = Object.values(FoodSourceType);
 

@@ -8,8 +8,8 @@ import {
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
-import { httpGet } from "../../common/utils/http";
-import type { EnvironmentVariables } from "../../config/env.validation";
+import { httpGet } from "../../common/utils/http.js";
+import type { EnvironmentVariables } from "../../config/env.validation.js";
 
 /** What we use from a verified Google ID token. */
 export interface GoogleIdentity {

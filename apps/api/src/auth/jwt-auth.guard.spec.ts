@@ -2,8 +2,8 @@ import { ExecutionContext, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 
-import { PrismaService } from "../prisma/prisma.service";
-import { extractBearerToken, JwtAuthGuard } from "./jwt-auth.guard";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { extractBearerToken, JwtAuthGuard } from "./jwt-auth.guard.js";
 
 const USER_ID = "8f14e45f-ceea-4e7a-9c1b-6c5d2a1b3c4d";
 

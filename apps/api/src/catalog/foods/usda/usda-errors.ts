@@ -3,7 +3,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 
-import { UsdaImportDisabledError, UsdaUnavailableError } from "./fdc.client";
+import { UsdaImportDisabledError, UsdaUnavailableError } from "./fdc.client.js";
 
 /** Maps FDC client failures to API errors (503 not configured, 502 upstream). */
 export function toUsdaHttpError(

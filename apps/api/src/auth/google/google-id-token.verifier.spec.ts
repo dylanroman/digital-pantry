@@ -3,15 +3,15 @@ import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 
-import type { EnvironmentVariables } from "../../config/env.validation";
-import { namesFrom } from "./google-auth.service";
+import type { EnvironmentVariables } from "../../config/env.validation.js";
+import { namesFrom } from "./google-auth.service.js";
 import {
   GoogleEmailNotVerifiedError,
   GoogleIdTokenVerifier,
   GoogleSignInDisabledError,
   GoogleUnavailableError,
   InvalidGoogleTokenError,
-} from "./google-id-token.verifier";
+} from "./google-id-token.verifier.js";
 
 const CLIENT_ID = "test-client.apps.googleusercontent.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", {

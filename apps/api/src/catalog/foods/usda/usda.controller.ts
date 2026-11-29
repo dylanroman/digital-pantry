@@ -12,17 +12,23 @@ import {
   ApiParam,
   ApiTags,
 } from "@nestjs/swagger";
-import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 
-import { Paginated } from "../../../common/dto/pagination.dto";
+import {
+  RateLimit,
+  RateLimitGuard,
+} from "../../../common/rate-limit/rate-limit.js";
+import { Paginated } from "../../../common/dto/pagination.dto.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
   ApiPaginatedResponse,
-} from "../../../common/swagger/api-responses.decorator";
-import { BarcodePipe } from "./barcode.pipe";
-import { UsdaSearchQueryDto, UsdaSearchResultDto } from "./dto/usda-search.dto";
-import { UsdaSearchService } from "./usda-search.service";
+} from "../../../common/swagger/api-responses.decorator.js";
+import { BarcodePipe } from "./barcode.pipe.js";
+import {
+  UsdaSearchQueryDto,
+  UsdaSearchResultDto,
+} from "./dto/usda-search.dto.js";
+import { UsdaSearchService } from "./usda-search.service.js";
 
 /** Limit per client so one user can't burn through the FDC API key. */
 export const USDA_SEARCH_RATE_LIMIT = { limit: 30, ttl: 60_000 };
@@ -35,8 +41,8 @@ export class UsdaController {
   constructor(private readonly search: UsdaSearchService) {}
 
   @Get("foods")
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: USDA_SEARCH_RATE_LIMIT })
+  @UseGuards(RateLimitGuard)
+  @RateLimit(USDA_SEARCH_RATE_LIMIT)
   @ApiOperation({
     summary:
       "Search USDA FoodData Central branded foods. Add one to a pantry with POST /pantries/:pantryId/foods { fdcId }.",
@@ -54,8 +60,8 @@ export class UsdaController {
   }
 
   @Get("foods/barcode/:code")
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: USDA_SEARCH_RATE_LIMIT })
+  @UseGuards(RateLimitGuard)
+  @RateLimit(USDA_SEARCH_RATE_LIMIT)
   @ApiOperation({
     summary:
       "Find USDA branded foods by barcode (UPC-A, UPC-E, EAN-8, EAN-13 or GTIN-14). Usually one result; empty if USDA doesn't have it.",

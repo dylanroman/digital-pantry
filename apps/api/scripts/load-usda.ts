@@ -26,8 +26,8 @@ import {
   type GenericDataType,
   loadFdcGenericFoods,
   loadFdcProducts,
-} from "../prisma/fdc-products-loader";
-import { PrismaClient } from "../src/generated/prisma/client";
+} from "../prisma/fdc-products-loader.js";
+import { PrismaClient } from "../src/generated/prisma/client.js";
 
 /** Opens one CSV file of a download (zip or directory). */
 function opener(path: string) {

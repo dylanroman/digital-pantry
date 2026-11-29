@@ -17,21 +17,21 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
-import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Paginated } from "../../common/dto/pagination.dto";
-import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe";
+import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
+import { Paginated } from "../../common/dto/pagination.dto.js";
+import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
   ApiPaginatedResponse,
-} from "../../common/swagger/api-responses.decorator";
+} from "../../common/swagger/api-responses.decorator.js";
 import {
   CreateInviteDto,
   ListInvitesQueryDto,
   PantryInviteDto,
-} from "./dto/invite.dto";
-import { InvitesService } from "./invites.service";
+} from "./dto/invite.dto.js";
+import { InvitesService } from "./invites.service.js";
 
 /** Owner-side invite management, nested under the pantry. */
 @ApiTags("Pantry invites")

@@ -39,7 +39,7 @@ export default defineConfig(
   },
   {
     // Plain JS config files are not part of the TypeScript project.
-    files: ["**/*.js", "**/*.mjs"],
+    files: ["**/*.js", "**/*.cjs", "**/*.mjs"],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { sourceType: "commonjs", globals: globals.node },
   },

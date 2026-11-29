@@ -11,6 +11,9 @@ module.exports = {
   moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" },
   testEnvironment: "node",
   globalSetup: "<rootDir>/test/setup/global-setup.ts",
-  setupFiles: ["<rootDir>/test/setup/env.ts"],
+  setupFiles: [
+    "<rootDir>/test/setup/jest-global.ts",
+    "<rootDir>/test/setup/env.ts",
+  ],
   testTimeout: 30000,
 };

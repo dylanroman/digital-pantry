@@ -9,17 +9,20 @@ import {
   FoodSourceType,
   type Prisma,
   UsdaDataType,
-} from "../../../generated/prisma/client";
-import { isPrismaError, PrismaErrorCode } from "../../../prisma/prisma-errors";
-import { PrismaService } from "../../../prisma/prisma.service";
-import { FdcProductsService } from "../../products/fdc-products.service";
-import { FdcClient, UsdaImportDisabledError } from "./fdc.client";
-import { toUsdaHttpError } from "./usda-errors";
+} from "../../../generated/prisma/client.js";
+import {
+  isPrismaError,
+  PrismaErrorCode,
+} from "../../../prisma/prisma-errors.js";
+import { PrismaService } from "../../../prisma/prisma.service.js";
+import { FdcProductsService } from "../../products/fdc-products.service.js";
+import { FdcClient, UsdaImportDisabledError } from "./fdc.client.js";
+import { toUsdaHttpError } from "./usda-errors.js";
 import {
   mapFdcFood,
   toUsdaDataType,
   type UsdaFoodImport,
-} from "./usda-food.mapper";
+} from "./usda-food.mapper.js";
 
 type Tx = Prisma.TransactionClient;
 

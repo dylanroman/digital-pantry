@@ -6,7 +6,7 @@ import { INestApplication } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, TestingModuleBuilder } from "@nestjs/testing";
 import request from "supertest";
-import type { App } from "supertest/types";
+import type { App } from "supertest/types.js";
 
 import {
   type FdcGenericSource,
@@ -14,11 +14,11 @@ import {
   type GenericDataType,
   loadFdcGenericFoods,
   loadFdcProducts,
-} from "../../prisma/fdc-products-loader";
-import { seedCatalog } from "../../prisma/seed-catalog";
-import { AppModule } from "../../src/app.module";
-import { configureApp } from "../../src/app.setup";
-import { PrismaService } from "../../src/prisma/prisma.service";
+} from "../../prisma/fdc-products-loader.js";
+import { seedCatalog } from "../../prisma/seed-catalog.js";
+import { AppModule } from "../../src/app.module.js";
+import { configureApp } from "../../src/app.setup.js";
+import { PrismaService } from "../../src/prisma/prisma.service.js";
 
 export interface TestContext {
   app: INestApplication<App>;
@@ -178,7 +178,7 @@ export function createUserFood(
 
 /** Loads test/fixtures/fdc-bulk-sample into the local USDA copy. */
 export function loadSampleFdcProducts(prisma: PrismaService) {
-  const dir = join(__dirname, "../fixtures/fdc-bulk-sample");
+  const dir = join(import.meta.dirname, "../fixtures/fdc-bulk-sample");
   return loadFdcProducts(prisma, {
     brandedFood: () => createReadStream(join(dir, "branded_food.csv")),
     food: () => createReadStream(join(dir, "food.csv")),
@@ -191,7 +191,7 @@ export function loadSampleGenericFoods(
   dataType: GenericDataType,
 ) {
   const dir = join(
-    __dirname,
+    import.meta.dirname,
     dataType === "FOUNDATION"
       ? "../fixtures/fdc-foundation-sample"
       : "../fixtures/fdc-sr-legacy-sample",

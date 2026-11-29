@@ -7,16 +7,19 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 
-import type { AuthenticatedUser } from "../common/decorators/current-user.decorator";
-import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { RateLimit, RateLimitGuard } from "../common/rate-limit/rate-limit.js";
+import type { AuthenticatedUser } from "../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
-} from "../common/swagger/api-responses.decorator";
-import { MatchReceiptDto, ReceiptLineMatchDto } from "./dto/receipt-match.dto";
-import { ReceiptsService } from "./receipts.service";
+} from "../common/swagger/api-responses.decorator.js";
+import {
+  MatchReceiptDto,
+  ReceiptLineMatchDto,
+} from "./dto/receipt-match.dto.js";
+import { ReceiptsService } from "./receipts.service.js";
 
 /** Each request matches up to 80 lines, so it's limited per client. */
 export const RECEIPT_MATCH_RATE_LIMIT = { limit: 20, ttl: 60_000 };
@@ -30,8 +33,8 @@ export class ReceiptsController {
 
   @Post("match")
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: RECEIPT_MATCH_RATE_LIMIT })
+  @UseGuards(RateLimitGuard)
+  @RateLimit(RECEIPT_MATCH_RATE_LIMIT)
   @ApiOperation({
     summary:
       "Suggest foods for receipt lines (read on the device, e.g. with OCR). Confirm them with POST /pantries/:pantryId/foods/bulk.",

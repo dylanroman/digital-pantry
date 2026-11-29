@@ -1,8 +1,8 @@
 import {
   FdcClient,
   UsdaUnavailableError,
-} from "../src/catalog/foods/usda/fdc.client";
-import type { FdcSearchResult } from "../src/catalog/foods/usda/fdc.types";
+} from "../src/catalog/foods/usda/fdc.client.js";
+import type { FdcSearchResult } from "../src/catalog/foods/usda/fdc.types.js";
 import {
   createTestApp,
   loadSampleGenericFoods,
@@ -10,7 +10,7 @@ import {
   type RegisteredUser,
   resetDatabase,
   type TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 const LIVE_TOTAL = 7;
 const liveProduct = (index: number) => ({

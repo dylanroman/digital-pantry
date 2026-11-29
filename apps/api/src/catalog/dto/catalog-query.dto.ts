@@ -2,8 +2,8 @@ import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 
-import { SortOrderQueryDto } from "../../common/dto/pagination.dto";
-import { trimString } from "../../common/utils/normalize";
+import { SortOrderQueryDto } from "../../common/dto/pagination.dto.js";
+import { trimString } from "../../common/utils/normalize.js";
 
 export class SearchQueryDto extends SortOrderQueryDto {
   @ApiPropertyOptional({

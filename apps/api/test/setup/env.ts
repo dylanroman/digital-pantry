@@ -1,3 +1,3 @@
-import { loadTestEnv } from "./test-env";
+import { loadTestEnv } from "./global-setup.js";
 
 loadTestEnv();

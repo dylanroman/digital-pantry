@@ -4,7 +4,7 @@ import {
   gs1CheckDigit,
   hasValidCheckDigit,
   toGtin14,
-} from "./gtin";
+} from "./gtin.js";
 
 describe("gtin", () => {
   it("computes GS1 check digits", () => {

@@ -1,4 +1,4 @@
-import { toFoodDetailDto, toFoodSummaryDto } from "./food.dto";
+import { toFoodDetailDto, toFoodSummaryDto } from "./food.dto.js";
 
 const CREATED_AT = new Date("2026-10-25T12:00:00.000Z");
 

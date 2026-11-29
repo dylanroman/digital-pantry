@@ -1,6 +1,6 @@
 import { BadRequestException, ValidationError } from "@nestjs/common";
 
-import { ErrorDetailDto } from "../dto/error-response.dto";
+import { ErrorDetailDto } from "../dto/error-response.dto.js";
 
 function flatten(errors: ValidationError[], parentPath = ""): ErrorDetailDto[] {
   return errors.flatMap((error) => {

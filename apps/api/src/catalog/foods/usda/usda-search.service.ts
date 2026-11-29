@@ -1,24 +1,24 @@
 import { Injectable } from "@nestjs/common";
 
-import { Paginated } from "../../../common/dto/pagination.dto";
-import { PrismaService } from "../../../prisma/prisma.service";
-import { FdcProductsService } from "../../products/fdc-products.service";
-import { barcodeCandidates, toGtin14 } from "../../products/gtin";
+import { Paginated } from "../../../common/dto/pagination.dto.js";
+import { PrismaService } from "../../../prisma/prisma.service.js";
+import { FdcProductsService } from "../../products/fdc-products.service.js";
+import { barcodeCandidates, toGtin14 } from "../../products/gtin.js";
 import {
   USDA_SEARCH_MAX_PAGE,
   type UsdaSearchQueryDto,
   type UsdaSearchResultDto,
-} from "./dto/usda-search.dto";
-import { FdcClient } from "./fdc.client";
-import type { FdcSearchFood, FdcSearchResult } from "./fdc.types";
-import { UsdaDataType } from "../../../generated/prisma/client";
+} from "./dto/usda-search.dto.js";
+import { FdcClient } from "./fdc.client.js";
+import type { FdcSearchFood, FdcSearchResult } from "./fdc.types.js";
+import { UsdaDataType } from "../../../generated/prisma/client.js";
 import {
   fdcBrandName,
   fdcCategoryName,
   fdcServing,
   toUsdaDataType,
-} from "./usda-food.mapper";
-import { toUsdaHttpError } from "./usda-errors";
+} from "./usda-food.mapper.js";
+import { toUsdaHttpError } from "./usda-errors.js";
 
 /** Search results are cached per API instance to spare the FDC rate limit. */
 export const USDA_SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;

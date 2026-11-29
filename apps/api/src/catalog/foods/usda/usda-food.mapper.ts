@@ -1,6 +1,6 @@
-import { Prisma, UsdaDataType } from "../../../generated/prisma/client";
-import { normalizeCategoryName } from "../../categories/category-name";
-import { toGtin14 } from "../../products/gtin";
+import { Prisma, UsdaDataType } from "../../../generated/prisma/client.js";
+import { normalizeCategoryName } from "../../categories/category-name.js";
+import { toGtin14 } from "../../products/gtin.js";
 
 /** Everything needed to write one USDA food into our tables. */
 export interface UsdaFoodImport {

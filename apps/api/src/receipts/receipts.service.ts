@@ -4,26 +4,26 @@ import {
   FOOD_SUMMARY_INCLUDE,
   type FoodSummaryRow,
   toFoodSummaryDto,
-} from "../catalog/foods/dto/food.dto";
-import { visibleFoodWhere } from "../catalog/foods/food-access";
-import type { UsdaSearchResultDto } from "../catalog/foods/usda/dto/usda-search.dto";
+} from "../catalog/foods/dto/food.dto.js";
+import { visibleFoodWhere } from "../catalog/foods/food-access.js";
+import type { UsdaSearchResultDto } from "../catalog/foods/usda/dto/usda-search.dto.js";
 import {
   FdcProductsService,
   searchWords,
-} from "../catalog/products/fdc-products.service";
+} from "../catalog/products/fdc-products.service.js";
 import {
   FoodSourceType,
   type Prisma,
   UsdaDataType,
-} from "../generated/prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
+} from "../generated/prisma/client.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 import type {
   MatchReason,
   ReceiptCandidateDto,
   ReceiptLineDto,
   ReceiptLineMatchDto,
-} from "./dto/receipt-match.dto";
-import { expandReceiptText, receiptLineKey } from "./receipt-text";
+} from "./dto/receipt-match.dto.js";
+import { expandReceiptText, receiptLineKey } from "./receipt-text.js";
 
 const MAX_CANDIDATES = 5;
 const CATALOG_CANDIDATES = 3;

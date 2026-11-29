@@ -1,4 +1,4 @@
-import { decimalToString, toDecimal } from "./decimal";
+import { decimalToString, toDecimal } from "./decimal.js";
 
 describe("decimal utils", () => {
   it("serializes decimals with the column scale", () => {

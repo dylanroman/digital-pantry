@@ -1,8 +1,8 @@
 import { applyDecorators, HttpStatus, Type } from "@nestjs/common";
 import { ApiExtraModels, ApiResponse, getSchemaPath } from "@nestjs/swagger";
 
-import { ErrorResponseDto } from "../dto/error-response.dto";
-import { PaginationMetaDto } from "../dto/pagination.dto";
+import { ErrorResponseDto } from "../dto/error-response.dto.js";
+import { PaginationMetaDto } from "../dto/pagination.dto.js";
 
 /** Documents a `{ success: true, data: Model }` (or `Model[]`) response. */
 export function ApiEnvelopeResponse(

@@ -1,21 +1,21 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
-import { ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
 
-import { AuthModule } from "./auth/auth.module";
-import { CatalogModule } from "./catalog/catalog.module";
-import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
-import { ResponseEnvelopeInterceptor } from "./common/interceptors/response-envelope.interceptor";
-import { buildLoggerParams } from "./common/logging/logger.config";
-import { createValidationPipe } from "./common/validation/validation-pipe";
-import { EnvironmentVariables, validateEnv } from "./config/env.validation";
-import { HealthModule } from "./health/health.module";
-import { PantriesModule } from "./pantries/pantries.module";
-import { PrismaModule } from "./prisma/prisma.module";
-import { ReceiptsModule } from "./receipts/receipts.module";
-import { UsersModule } from "./users/users.module";
+import { AuthModule } from "./auth/auth.module.js";
+import { CatalogModule } from "./catalog/catalog.module.js";
+import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
+import { ResponseEnvelopeInterceptor } from "./common/interceptors/response-envelope.interceptor.js";
+import { buildLoggerParams } from "./common/logging/logger.config.js";
+import { RateLimitModule } from "./common/rate-limit/rate-limit.module.js";
+import { createValidationPipe } from "./common/validation/validation-pipe.js";
+import { EnvironmentVariables, validateEnv } from "./config/env.validation.js";
+import { HealthModule } from "./health/health.module.js";
+import { PantriesModule } from "./pantries/pantries.module.js";
+import { PrismaModule } from "./prisma/prisma.module.js";
+import { ReceiptsModule } from "./receipts/receipts.module.js";
+import { UsersModule } from "./users/users.module.js";
 
 type Config = ConfigService<EnvironmentVariables, true>;
 
@@ -36,22 +36,7 @@ type Config = ConfigService<EnvironmentVariables, true>;
           level: config.get("LOG_LEVEL", { infer: true }),
         }),
     }),
-    ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: Config) => ({
-        throttlers: [
-          {
-            // "default" keeps standard header names (Retry-After, X-RateLimit-*).
-            // Only routes using ThrottlerGuard (register/login) are limited.
-            name: "default",
-            ttl:
-              config.get("AUTH_RATE_LIMIT_TTL_SECONDS", { infer: true }) * 1000,
-            limit: config.get("AUTH_RATE_LIMIT_MAX", { infer: true }),
-          },
-        ],
-        errorMessage: "Too many attempts, please try again later",
-      }),
-    }),
+    RateLimitModule,
     PrismaModule,
     AuthModule,
     UsersModule,

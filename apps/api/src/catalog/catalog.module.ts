@@ -1,14 +1,14 @@
 import { Module } from "@nestjs/common";
 
-import { CatalogController } from "./catalog.controller";
-import { CatalogService } from "./catalog.service";
-import { FoodsController } from "./foods/foods.controller";
-import { FoodsService } from "./foods/foods.service";
-import { FdcClient } from "./foods/usda/fdc.client";
-import { UsdaController } from "./foods/usda/usda.controller";
-import { UsdaFoodsService } from "./foods/usda/usda-foods.service";
-import { UsdaSearchService } from "./foods/usda/usda-search.service";
-import { FdcProductsService } from "./products/fdc-products.service";
+import { CatalogController } from "./catalog.controller.js";
+import { CatalogService } from "./catalog.service.js";
+import { FoodsController } from "./foods/foods.controller.js";
+import { FoodsService } from "./foods/foods.service.js";
+import { FdcClient } from "./foods/usda/fdc.client.js";
+import { UsdaController } from "./foods/usda/usda.controller.js";
+import { UsdaFoodsService } from "./foods/usda/usda-foods.service.js";
+import { UsdaSearchService } from "./foods/usda/usda-search.service.js";
+import { FdcProductsService } from "./products/fdc-products.service.js";
 
 @Module({
   controllers: [FoodsController, CatalogController, UsdaController],

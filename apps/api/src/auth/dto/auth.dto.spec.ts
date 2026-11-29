@@ -1,7 +1,7 @@
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
 
-import { RegisterDto } from "./auth.dto";
+import { RegisterDto } from "./auth.dto.js";
 
 const valid = {
   email: "  Ada@Example.COM ",

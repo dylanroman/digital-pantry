@@ -12,8 +12,8 @@ import {
   ValidateNested,
 } from "class-validator";
 
-import { FoodSourceType, UsdaDataType } from "../../generated/prisma/client";
-import { trimString } from "../../common/utils/normalize";
+import { FoodSourceType, UsdaDataType } from "../../generated/prisma/client.js";
+import { trimString } from "../../common/utils/normalize.js";
 
 export const MAX_RECEIPT_LINES = 80;
 export const MAX_RECEIPT_LINE_LENGTH = 200;

@@ -8,10 +8,10 @@ import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 import { isUUID } from "class-validator";
 
-import type { AuthenticatedRequest } from "../common/decorators/current-user.decorator";
-import { IS_PUBLIC_KEY } from "../common/decorators/public.decorator";
-import { PrismaService } from "../prisma/prisma.service";
-import { AccessTokenPayload } from "./jwt-payload";
+import type { AuthenticatedRequest } from "../common/decorators/current-user.decorator.js";
+import { IS_PUBLIC_KEY } from "../common/decorators/public.decorator.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { AccessTokenPayload } from "./jwt-payload.js";
 
 /**
  * Global guard: every route requires `Authorization: Bearer <token>` unless it

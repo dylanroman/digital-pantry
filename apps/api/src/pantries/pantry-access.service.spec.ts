@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 
-import { PrismaService } from "../prisma/prisma.service";
-import { PantryAccessService } from "./pantry-access.service";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { PantryAccessService } from "./pantry-access.service.js";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const MEMBER = "22222222-2222-4222-8222-222222222222";

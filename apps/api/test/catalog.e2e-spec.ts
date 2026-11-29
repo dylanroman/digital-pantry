@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { BRANDS, FOODS, NUTRIENTS, UNITS } from "../prisma/seed-data";
+import { BRANDS, FOODS, NUTRIENTS, UNITS } from "../prisma/seed-data.js";
 import {
   createTestApp,
   registerUser,
   RegisteredUser,
   resetDatabase,
   TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 describe("Food catalog (e2e)", () => {
   let ctx: TestContext;

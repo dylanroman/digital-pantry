@@ -18,11 +18,11 @@ import {
   ValidateNested,
 } from "class-validator";
 
-import { toBoolean, trimString } from "../../../common/utils/normalize";
-import { IsDecimalAmount } from "../../../common/validation/is-decimal-amount.decorator";
-import { FoodSourceType } from "../../../generated/prisma/client";
-import { SearchQueryDto } from "../../dto/catalog-query.dto";
-import { FOOD_SOURCE_TYPES } from "./food.dto";
+import { toBoolean, trimString } from "../../../common/utils/normalize.js";
+import { IsDecimalAmount } from "../../../common/validation/is-decimal-amount.decorator.js";
+import { FoodSourceType } from "../../../generated/prisma/client.js";
+import { SearchQueryDto } from "../../dto/catalog-query.dto.js";
+import { FOOD_SOURCE_TYPES } from "./food.dto.js";
 
 /** food.serving_size is DECIMAL(10,3); food_nutrient.amount is DECIMAL(14,4). */
 const SERVING_SIZE_RULES = {

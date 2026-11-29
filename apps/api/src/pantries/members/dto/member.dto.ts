@@ -1,7 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 
-import { PANTRY_ROLES } from "../../pantry-access.service";
-import type { PantryRole } from "../../pantry-access.service";
+import { PANTRY_ROLES } from "../../pantry-access.service.js";
+import type { PantryRole } from "../../pantry-access.service.js";
 
 export class PantryMemberDto {
   @ApiProperty({ format: "uuid" })

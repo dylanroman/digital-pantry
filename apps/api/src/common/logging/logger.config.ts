@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Params } from "nestjs-pino";
 
-import { LogLevel, NodeEnv } from "../../config/env.validation";
+import { LogLevel, NodeEnv } from "../../config/env.validation.js";
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 

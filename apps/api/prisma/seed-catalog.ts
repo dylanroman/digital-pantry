@@ -1,9 +1,9 @@
 import {
   FoodSourceType,
   type PrismaClient,
-} from "../src/generated/prisma/client";
-import usdaCategories from "./data/usda-branded-food-categories.json";
-import { BRANDS, FOODS, NUTRIENTS, UNITS } from "./seed-data";
+} from "../src/generated/prisma/client.js";
+import usdaCategories from "./data/usda-branded-food-categories.json" with { type: "json" };
+import { BRANDS, FOODS, NUTRIENTS, UNITS } from "./seed-data.js";
 
 /** Upserts the sample catalog. Safe to run repeatedly. */
 export async function seedCatalog(prisma: PrismaClient): Promise<void> {

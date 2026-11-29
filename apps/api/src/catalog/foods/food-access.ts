@@ -1,4 +1,4 @@
-import { FoodSourceType, type Prisma } from "../../generated/prisma/client";
+import { FoodSourceType, type Prisma } from "../../generated/prisma/client.js";
 
 /**
  * Foods a user may see:

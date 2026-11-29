@@ -1,12 +1,12 @@
 import type { ConfigService } from "@nestjs/config";
 import { Logger } from "@nestjs/common";
 
-import type { EnvironmentVariables } from "../../../config/env.validation";
+import type { EnvironmentVariables } from "../../../config/env.validation.js";
 import {
   FdcClient,
   UsdaImportDisabledError,
   UsdaUnavailableError,
-} from "./fdc.client";
+} from "./fdc.client.js";
 
 const FOOD = { fdcId: 1, description: "Oats", dataType: "Branded" };
 

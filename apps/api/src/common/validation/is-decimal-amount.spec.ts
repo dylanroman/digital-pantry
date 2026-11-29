@@ -4,7 +4,7 @@ import { validateSync } from "class-validator";
 import {
   IsDecimalAmount,
   isDecimalAmount,
-} from "./is-decimal-amount.decorator";
+} from "./is-decimal-amount.decorator.js";
 
 const QUANTITY = { integerDigits: 9, fractionDigits: 3, allowZero: true };
 

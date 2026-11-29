@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 
-import { UserProfileDto } from "../../users/dto/user-profile.dto";
+import { UserProfileDto } from "../../users/dto/user-profile.dto.js";
 
 export class AuthResponseDto {
   @ApiProperty({ example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." })

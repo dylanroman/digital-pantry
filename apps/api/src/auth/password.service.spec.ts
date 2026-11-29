@@ -1,4 +1,4 @@
-import { PasswordService } from "./password.service";
+import { PasswordService } from "./password.service.js";
 
 describe("PasswordService (argon2id)", () => {
   const passwords = new PasswordService();

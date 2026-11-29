@@ -6,10 +6,10 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 
-import type { EnvironmentVariables } from "../config/env.validation";
-import { Prisma } from "../generated/prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
-import { AuthService } from "./auth.service";
+import type { EnvironmentVariables } from "../config/env.validation.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { AuthService } from "./auth.service.js";
 
 const USER_ID = "8f14e45f-ceea-4e7a-9c1b-6c5d2a1b3c4d";
 const CREATED_AT = new Date("2026-10-25T12:00:00.000Z");

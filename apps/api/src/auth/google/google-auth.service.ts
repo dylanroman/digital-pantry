@@ -12,20 +12,20 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 
-import { normalizeEmail } from "../../common/utils/normalize";
-import type { EnvironmentVariables } from "../../config/env.validation";
-import { AuthProvider } from "../../generated/prisma/client";
-import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors";
-import { PrismaService } from "../../prisma/prisma.service";
-import { toUserProfileDto } from "../../users/dto/user-profile.dto";
-import { AuthService } from "../auth.service";
-import type { AuthResponseDto } from "../dto/auth-response.dto";
-import type { SignInMethodsDto } from "../dto/sign-in-methods.dto";
+import { normalizeEmail } from "../../common/utils/normalize.js";
+import type { EnvironmentVariables } from "../../config/env.validation.js";
+import { AuthProvider } from "../../generated/prisma/client.js";
+import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { toUserProfileDto } from "../../users/dto/user-profile.dto.js";
+import { AuthService } from "../auth.service.js";
+import type { AuthResponseDto } from "../dto/auth-response.dto.js";
+import type { SignInMethodsDto } from "../dto/sign-in-methods.dto.js";
 import type {
   GoogleIdTokenDto,
   GoogleLinkWithPasswordDto,
   GoogleSignInResponseDto,
-} from "./dto/google.dto";
+} from "./dto/google.dto.js";
 import {
   GoogleEmailNotVerifiedError,
   type GoogleIdentity,
@@ -33,7 +33,7 @@ import {
   GoogleSignInDisabledError,
   GoogleUnavailableError,
   InvalidGoogleTokenError,
-} from "./google-id-token.verifier";
+} from "./google-id-token.verifier.js";
 
 /** Proves "this Google account wants to link to the account with this email". */
 interface LinkTokenPayload {

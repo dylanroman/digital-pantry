@@ -1,15 +1,15 @@
 import { Body, Controller, Get, HttpStatus, Patch } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 
-import type { AuthenticatedUser } from "../common/decorators/current-user.decorator";
-import { CurrentUser } from "../common/decorators/current-user.decorator";
+import type { AuthenticatedUser } from "../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
-} from "../common/swagger/api-responses.decorator";
-import { UpdateUserDto } from "./dto/update-user.dto";
-import { UserProfileDto } from "./dto/user-profile.dto";
-import { UsersService } from "./users.service";
+} from "../common/swagger/api-responses.decorator.js";
+import { UpdateUserDto } from "./dto/update-user.dto.js";
+import { UserProfileDto } from "./dto/user-profile.dto.js";
+import { UsersService } from "./users.service.js";
 
 @ApiTags("Users")
 @ApiBearerAuth()

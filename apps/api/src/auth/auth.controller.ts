@@ -8,22 +8,22 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { ThrottlerGuard } from "@nestjs/throttler";
 
-import type { AuthenticatedUser } from "../common/decorators/current-user.decorator";
-import { CurrentUser } from "../common/decorators/current-user.decorator";
-import { Public } from "../common/decorators/public.decorator";
+import { RateLimitGuard } from "../common/rate-limit/rate-limit.js";
+import type { AuthenticatedUser } from "../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { Public } from "../common/decorators/public.decorator.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
-} from "../common/swagger/api-responses.decorator";
-import { UserProfileDto } from "../users/dto/user-profile.dto";
-import { UsersService } from "../users/users.service";
-import { AuthService } from "./auth.service";
-import { AuthResponseDto } from "./dto/auth-response.dto";
-import { LoginDto, RegisterDto, SetPasswordDto } from "./dto/auth.dto";
-import { SignInMethodsDto } from "./dto/sign-in-methods.dto";
-import { GoogleAuthService } from "./google/google-auth.service";
+} from "../common/swagger/api-responses.decorator.js";
+import { UserProfileDto } from "../users/dto/user-profile.dto.js";
+import { UsersService } from "../users/users.service.js";
+import { AuthService } from "./auth.service.js";
+import { AuthResponseDto } from "./dto/auth-response.dto.js";
+import { LoginDto, RegisterDto, SetPasswordDto } from "./dto/auth.dto.js";
+import { SignInMethodsDto } from "./dto/sign-in-methods.dto.js";
+import { GoogleAuthService } from "./google/google-auth.service.js";
 
 @ApiTags("Auth")
 @Controller("auth")
@@ -35,7 +35,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(RateLimitGuard)
   @Post("register")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create an account and receive an access token" })
@@ -50,7 +50,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(RateLimitGuard)
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Exchange email + password for an access token" })

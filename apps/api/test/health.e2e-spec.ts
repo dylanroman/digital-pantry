@@ -1,4 +1,4 @@
-import { createTestApp, TestContext } from "./utils/test-app";
+import { createTestApp, TestContext } from "./utils/test-app.js";
 
 describe("Health & HTTP behaviour (e2e)", () => {
   let ctx: TestContext;

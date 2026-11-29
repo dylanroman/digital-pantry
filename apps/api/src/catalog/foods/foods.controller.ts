@@ -18,22 +18,22 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
-import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Paginated } from "../../common/dto/pagination.dto";
-import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe";
+import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
+import { Paginated } from "../../common/dto/pagination.dto.js";
+import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
   ApiPaginatedResponse,
-} from "../../common/swagger/api-responses.decorator";
+} from "../../common/swagger/api-responses.decorator.js";
 import {
   CreateFoodDto,
   ListFoodsQueryDto,
   UpdateFoodDto,
-} from "./dto/food-input.dto";
-import { FoodDetailDto, FoodSummaryDto } from "./dto/food.dto";
-import { FoodsService } from "./foods.service";
+} from "./dto/food-input.dto.js";
+import { FoodDetailDto, FoodSummaryDto } from "./dto/food.dto.js";
+import { FoodsService } from "./foods.service.js";
 
 @ApiTags("Foods")
 @ApiBearerAuth()

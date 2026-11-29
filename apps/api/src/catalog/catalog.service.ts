@@ -1,15 +1,15 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 
-import { Paginated, toSkipTake } from "../common/dto/pagination.dto";
-import { Prisma } from "../generated/prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
-import { visibleFoodWhere } from "./foods/food-access";
+import { Paginated, toSkipTake } from "../common/dto/pagination.dto.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { visibleFoodWhere } from "./foods/food-access.js";
 import {
   ListBrandsQueryDto,
   ListCategoriesQueryDto,
   ListNutrientsQueryDto,
   ListUnitsQueryDto,
-} from "./dto/catalog-query.dto";
+} from "./dto/catalog-query.dto.js";
 import {
   BrandDetailDto,
   BrandDto,
@@ -20,7 +20,7 @@ import {
   toNutrientDto,
   toUnitDto,
   UnitDto,
-} from "./dto/catalog.dto";
+} from "./dto/catalog.dto.js";
 
 const contains = (search?: string) =>
   search ? { contains: search, mode: "insensitive" as const } : undefined;

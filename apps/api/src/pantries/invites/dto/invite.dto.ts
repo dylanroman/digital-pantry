@@ -2,10 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import { IsEmail, IsEnum, IsIn, IsOptional, MaxLength } from "class-validator";
 
-import { PaginationQueryDto } from "../../../common/dto/pagination.dto";
-import { normalizeEmail } from "../../../common/utils/normalize";
-import { InviteStatus } from "../../../generated/prisma/client";
-import { UserSummaryDto } from "../../../users/dto/user-profile.dto";
+import { PaginationQueryDto } from "../../../common/dto/pagination.dto.js";
+import { normalizeEmail } from "../../../common/utils/normalize.js";
+import { InviteStatus } from "../../../generated/prisma/client.js";
+import { UserSummaryDto } from "../../../users/dto/user-profile.dto.js";
 
 export const INVITE_STATUSES = Object.values(InviteStatus);
 export const INVITE_RESPONSES = [

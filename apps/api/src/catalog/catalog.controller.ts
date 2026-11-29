@@ -6,29 +6,29 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
-import type { AuthenticatedUser } from "../common/decorators/current-user.decorator";
-import { CurrentUser } from "../common/decorators/current-user.decorator";
-import { Paginated } from "../common/dto/pagination.dto";
-import { ParseUuidPipe } from "../common/pipes/parse-uuid.pipe";
+import type { AuthenticatedUser } from "../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { Paginated } from "../common/dto/pagination.dto.js";
+import { ParseUuidPipe } from "../common/pipes/parse-uuid.pipe.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
   ApiPaginatedResponse,
-} from "../common/swagger/api-responses.decorator";
-import { CatalogService } from "./catalog.service";
+} from "../common/swagger/api-responses.decorator.js";
+import { CatalogService } from "./catalog.service.js";
 import {
   ListBrandsQueryDto,
   ListCategoriesQueryDto,
   ListNutrientsQueryDto,
   ListUnitsQueryDto,
-} from "./dto/catalog-query.dto";
+} from "./dto/catalog-query.dto.js";
 import {
   BrandDetailDto,
   BrandDto,
   CategoryDto,
   NutrientDto,
   UnitDto,
-} from "./dto/catalog.dto";
+} from "./dto/catalog.dto.js";
 
 @ApiTags("Catalog")
 @ApiBearerAuth()

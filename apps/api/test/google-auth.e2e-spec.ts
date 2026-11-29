@@ -4,7 +4,7 @@ import {
   GoogleIdTokenVerifier,
   GoogleSignInDisabledError,
   InvalidGoogleTokenError,
-} from "../src/auth/google/google-id-token.verifier";
+} from "../src/auth/google/google-id-token.verifier.js";
 import {
   createTestApp,
   registerUser,
@@ -12,7 +12,7 @@ import {
   resetDatabase,
   STRONG_PASSWORD,
   type TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 /**
  * Stands in for Google: a "token" is `fake:` + JSON of the identity, plus

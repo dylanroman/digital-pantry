@@ -1,15 +1,14 @@
-import { getOptionsToken } from "@nestjs/throttler";
-
-import { createTestApp, resetDatabase, TestContext } from "./utils/test-app";
+import { RATE_LIMIT_OPTIONS } from "../src/common/rate-limit/rate-limit.js";
+import { createTestApp, resetDatabase, TestContext } from "./utils/test-app.js";
 
 describe("Auth rate limiting (e2e)", () => {
   let ctx: TestContext;
 
   beforeAll(async () => {
-    // Same throttler as production, with a limit small enough to hit in a test.
+    // Same limiter as production, with a limit small enough to hit in a test.
     ctx = await createTestApp((builder) =>
-      builder.overrideProvider(getOptionsToken()).useValue({
-        throttlers: [{ name: "default", ttl: 60_000, limit: 3 }],
+      builder.overrideProvider(RATE_LIMIT_OPTIONS).useValue({
+        default: { ttl: 60_000, limit: 3 },
         errorMessage: "Too many attempts, please try again later",
       }),
     );

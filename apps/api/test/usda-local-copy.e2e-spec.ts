@@ -1,8 +1,8 @@
 import {
   FdcClient,
   UsdaImportDisabledError,
-} from "../src/catalog/foods/usda/fdc.client";
-import { FOODS } from "../prisma/seed-data";
+} from "../src/catalog/foods/usda/fdc.client.js";
+import { FOODS } from "../prisma/seed-data.js";
 import {
   addMember,
   createPantry,
@@ -14,7 +14,7 @@ import {
   type RegisteredUser,
   resetDatabase,
   type TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 /** FDC must not be called while the local copy is loaded; no API key. */
 class OfflineFdc {

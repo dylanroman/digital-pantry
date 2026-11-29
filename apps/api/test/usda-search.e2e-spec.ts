@@ -1,19 +1,18 @@
-import { getOptionsToken } from "@nestjs/throttler";
-
+import { RATE_LIMIT_OPTIONS } from "../src/common/rate-limit/rate-limit.js";
 import {
   FdcClient,
   UsdaImportDisabledError,
   UsdaUnavailableError,
-} from "../src/catalog/foods/usda/fdc.client";
-import type { FdcSearchResult } from "../src/catalog/foods/usda/fdc.types";
-import { FOODS } from "../prisma/seed-data";
+} from "../src/catalog/foods/usda/fdc.client.js";
+import type { FdcSearchResult } from "../src/catalog/foods/usda/fdc.types.js";
+import { FOODS } from "../prisma/seed-data.js";
 import {
   createTestApp,
   registerUser,
   type RegisteredUser,
   resetDatabase,
   type TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 /** Fake FDC search: counts calls so caching can be checked. */
 class FakeFdcSearch {
@@ -174,10 +173,8 @@ describe("USDA search rate limit (e2e)", () => {
       builder
         .overrideProvider(FdcClient)
         .useValue(new FakeFdcSearch())
-        .overrideProvider(getOptionsToken())
-        .useValue({
-          throttlers: [{ name: "default", ttl: 60_000, limit: 1000 }],
-        }),
+        .overrideProvider(RATE_LIMIT_OPTIONS)
+        .useValue({ default: { ttl: 60_000, limit: 1000 } }),
     );
     await resetDatabase(ctx.prisma);
   });

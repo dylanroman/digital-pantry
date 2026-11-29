@@ -1,14 +1,14 @@
 import { Injectable } from "@nestjs/common";
 
-import { decimalToString } from "../../common/utils/decimal";
-import { Prisma, UsdaDataType } from "../../generated/prisma/client";
-import { PrismaService } from "../../prisma/prisma.service";
-import type { UsdaSearchResultDto } from "../foods/usda/dto/usda-search.dto";
+import { decimalToString } from "../../common/utils/decimal.js";
+import { Prisma, UsdaDataType } from "../../generated/prisma/client.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import type { UsdaSearchResultDto } from "../foods/usda/dto/usda-search.dto.js";
 import {
   mapFdcFood,
   type UsdaFoodImport,
-} from "../foods/usda/usda-food.mapper";
-import { barcodeCandidates, type BarcodeCandidateOptions } from "./gtin";
+} from "../foods/usda/usda-food.mapper.js";
+import { barcodeCandidates, type BarcodeCandidateOptions } from "./gtin.js";
 
 const PRODUCT_INCLUDE = {
   brand: true,

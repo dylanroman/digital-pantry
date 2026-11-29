@@ -1,14 +1,14 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
-import { httpGet, type HttpResponse } from "../../../common/utils/http";
-import type { EnvironmentVariables } from "../../../config/env.validation";
+import { httpGet, type HttpResponse } from "../../../common/utils/http.js";
+import type { EnvironmentVariables } from "../../../config/env.validation.js";
 import {
   type FdcFood,
   type FdcSearchResult,
   isFdcFood,
   isFdcSearchResult,
-} from "./fdc.types";
+} from "./fdc.types.js";
 
 /** FDC_API_KEY is not set, so USDA lookups and imports are turned off. */
 export class UsdaImportDisabledError extends Error {}

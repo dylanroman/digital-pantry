@@ -8,7 +8,7 @@ import {
   RegisteredUser,
   resetDatabase,
   TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 describe("Pantry members & invites (e2e)", () => {
   let ctx: TestContext;

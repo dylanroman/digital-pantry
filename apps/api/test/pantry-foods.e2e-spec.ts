@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { BRANDS, FOODS } from "../prisma/seed-data";
+import { BRANDS, FOODS } from "../prisma/seed-data.js";
 import {
   addMember,
   createPantry,
@@ -9,7 +9,7 @@ import {
   RegisteredUser,
   resetDatabase,
   TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 describe("Pantry foods (e2e)", () => {
   let ctx: TestContext;

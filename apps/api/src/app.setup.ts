@@ -8,7 +8,7 @@ import {
   EnvironmentVariables,
   NodeEnv,
   parseCorsOrigins,
-} from "./config/env.validation";
+} from "./config/env.validation.js";
 
 /**
  * HTTP-level configuration shared by main.ts and the e2e tests, so tests run

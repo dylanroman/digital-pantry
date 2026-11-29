@@ -6,7 +6,7 @@ import {
   resetDatabase,
   STRONG_PASSWORD,
   TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 describe("Auth & users (e2e)", () => {
   let ctx: TestContext;

@@ -9,8 +9,8 @@ import {
   MinLength,
 } from "class-validator";
 
-import { trimString } from "../../../../common/utils/normalize";
-import { UsdaDataType } from "../../../../generated/prisma/client";
+import { trimString } from "../../../../common/utils/normalize.js";
+import { UsdaDataType } from "../../../../generated/prisma/client.js";
 
 export const USDA_SEARCH_MAX_PAGE = 20;
 export const USDA_SEARCH_MAX_PAGE_SIZE = 25;

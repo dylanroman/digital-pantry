@@ -8,7 +8,7 @@ import {
   MaxLength,
 } from "class-validator";
 
-import { normalizeEmail, trimString } from "../../common/utils/normalize";
+import { normalizeEmail, trimString } from "../../common/utils/normalize.js";
 
 export const PASSWORD_MIN_LENGTH = 12;
 /** Upper bound protects the hashing endpoint from very large inputs. */

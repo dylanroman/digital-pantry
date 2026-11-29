@@ -9,10 +9,10 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { ThrottlerException } from "@nestjs/throttler";
 
-import { Prisma } from "../../generated/prisma/client";
-import { AllExceptionsFilter } from "./all-exceptions.filter";
+import { RateLimitExceededException } from "../rate-limit/rate-limit.js";
+import { Prisma } from "../../generated/prisma/client.js";
+import { AllExceptionsFilter } from "./all-exceptions.filter.js";
 
 const prismaError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError("db error", {
@@ -37,7 +37,7 @@ describe("AllExceptionsFilter", () => {
     [new ForbiddenException("Nope"), 403, "FORBIDDEN", "Nope"],
     [new ConflictException("Dup"), 409, "CONFLICT", "Dup"],
     [
-      new ThrottlerException("Slow down"),
+      new RateLimitExceededException("Slow down"),
       429,
       "TOO_MANY_REQUESTS",
       "Slow down",

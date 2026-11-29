@@ -16,7 +16,7 @@
 import {
   categoryKey,
   normalizeCategoryName,
-} from "../src/catalog/categories/category-name";
+} from "../src/catalog/categories/category-name.js";
 import {
   chooseServingGrams,
   DEFAULT_GENERIC_SERVING_GRAMS,
@@ -24,13 +24,13 @@ import {
   fdcServing,
   isKnownUnit,
   normalizeUnitName,
-} from "../src/catalog/foods/usda/usda-food.mapper";
-import { toGtin14 } from "../src/catalog/products/gtin";
+} from "../src/catalog/foods/usda/usda-food.mapper.js";
+import { toGtin14 } from "../src/catalog/products/gtin.js";
 import {
   type PrismaClient,
   UsdaDataType,
-} from "../src/generated/prisma/client";
-import { columnIndex, csvRows } from "./csv";
+} from "../src/generated/prisma/client.js";
+import { columnIndex, csvRows } from "./csv.js";
 
 type CsvSource = AsyncIterable<Buffer | string>;
 

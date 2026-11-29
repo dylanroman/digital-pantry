@@ -4,10 +4,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { PrismaErrorCode, isPrismaError } from "../prisma/prisma-errors";
-import { PrismaService } from "../prisma/prisma.service";
-import { UpdateUserDto } from "./dto/update-user.dto";
-import { toUserProfileDto, UserProfileDto } from "./dto/user-profile.dto";
+import { PrismaErrorCode, isPrismaError } from "../prisma/prisma-errors.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { UpdateUserDto } from "./dto/update-user.dto.js";
+import { toUserProfileDto, UserProfileDto } from "./dto/user-profile.dto.js";
 
 const PROFILE_SELECT = {
   userId: true,

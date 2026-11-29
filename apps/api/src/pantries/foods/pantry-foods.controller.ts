@@ -18,16 +18,16 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
-import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Paginated } from "../../common/dto/pagination.dto";
-import { BarcodePipe } from "../../catalog/foods/usda/barcode.pipe";
-import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe";
+import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
+import { Paginated } from "../../common/dto/pagination.dto.js";
+import { BarcodePipe } from "../../catalog/foods/usda/barcode.pipe.js";
+import { ParseUuidPipe } from "../../common/pipes/parse-uuid.pipe.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
   ApiPaginatedResponse,
-} from "../../common/swagger/api-responses.decorator";
+} from "../../common/swagger/api-responses.decorator.js";
 import {
   AddPantryFoodDto,
   BulkAddPantryFoodsDto,
@@ -36,8 +36,8 @@ import {
   ListPantryFoodsQueryDto,
   PantryFoodDto,
   UpdatePantryFoodDto,
-} from "./dto/pantry-food.dto";
-import { PantryFoodsService } from "./pantry-foods.service";
+} from "./dto/pantry-food.dto.js";
+import { PantryFoodsService } from "./pantry-foods.service.js";
 
 @ApiTags("Pantry foods")
 @ApiBearerAuth()

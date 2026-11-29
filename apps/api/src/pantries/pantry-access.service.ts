@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import type { Pantry } from "../generated/prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
+import type { Pantry } from "../generated/prisma/client.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 export const PANTRY_ROLES = ["OWNER", "MEMBER"] as const;
 export type PantryRole = (typeof PANTRY_ROLES)[number];

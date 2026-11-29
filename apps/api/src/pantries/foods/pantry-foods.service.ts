@@ -8,22 +8,22 @@ import {
   FOOD_SUMMARY_INCLUDE,
   FoodSummaryRow,
   toFoodSummaryDto,
-} from "../../catalog/foods/dto/food.dto";
-import { visibleFoodWhere } from "../../catalog/foods/food-access";
-import { UsdaFoodsService } from "../../catalog/foods/usda/usda-foods.service";
-import { barcodeCandidates } from "../../catalog/products/gtin";
-import { validationError } from "../../common/validation/validation-exception.factory";
-import { Paginated, toSkipTake } from "../../common/dto/pagination.dto";
+} from "../../catalog/foods/dto/food.dto.js";
+import { visibleFoodWhere } from "../../catalog/foods/food-access.js";
+import { UsdaFoodsService } from "../../catalog/foods/usda/usda-foods.service.js";
+import { barcodeCandidates } from "../../catalog/products/gtin.js";
+import { validationError } from "../../common/validation/validation-exception.factory.js";
+import { Paginated, toSkipTake } from "../../common/dto/pagination.dto.js";
 import {
   decimalToString,
   DecimalLike,
   toDecimal,
-} from "../../common/utils/decimal";
-import { Prisma } from "../../generated/prisma/client";
-import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors";
-import { PrismaService } from "../../prisma/prisma.service";
-import { PantryAccessService } from "../pantry-access.service";
-import { receiptLineKey } from "../../receipts/receipt-text";
+} from "../../common/utils/decimal.js";
+import { Prisma } from "../../generated/prisma/client.js";
+import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { PantryAccessService } from "../pantry-access.service.js";
+import { receiptLineKey } from "../../receipts/receipt-text.js";
 import {
   AddPantryFoodDto,
   BulkAddPantryFoodsDto,
@@ -33,7 +33,7 @@ import {
   PantryFoodDto,
   QUANTITY_SCALE,
   UpdatePantryFoodDto,
-} from "./dto/pantry-food.dto";
+} from "./dto/pantry-food.dto.js";
 
 const INCLUDE_FOOD = {
   food: { include: FOOD_SUMMARY_INCLUDE },

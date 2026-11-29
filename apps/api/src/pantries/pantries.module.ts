@@ -1,17 +1,17 @@
 import { Module } from "@nestjs/common";
 
-import { CatalogModule } from "../catalog/catalog.module";
+import { CatalogModule } from "../catalog/catalog.module.js";
 
-import { PantryFoodsController } from "./foods/pantry-foods.controller";
-import { PantryFoodsService } from "./foods/pantry-foods.service";
-import { InvitesController } from "./invites/invites.controller";
-import { InvitesService } from "./invites/invites.service";
-import { PantryInvitesController } from "./invites/pantry-invites.controller";
-import { PantryMembersController } from "./members/pantry-members.controller";
-import { PantryMembersService } from "./members/pantry-members.service";
-import { PantriesController } from "./pantries.controller";
-import { PantriesService } from "./pantries.service";
-import { PantryAccessService } from "./pantry-access.service";
+import { PantryFoodsController } from "./foods/pantry-foods.controller.js";
+import { PantryFoodsService } from "./foods/pantry-foods.service.js";
+import { InvitesController } from "./invites/invites.controller.js";
+import { InvitesService } from "./invites/invites.service.js";
+import { PantryInvitesController } from "./invites/pantry-invites.controller.js";
+import { PantryMembersController } from "./members/pantry-members.controller.js";
+import { PantryMembersService } from "./members/pantry-members.service.js";
+import { PantriesController } from "./pantries.controller.js";
+import { PantriesService } from "./pantries.service.js";
+import { PantryAccessService } from "./pantry-access.service.js";
 
 @Module({
   imports: [CatalogModule],

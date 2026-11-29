@@ -4,17 +4,17 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { Paginated, toSkipTake } from "../../common/dto/pagination.dto";
-import { InviteStatus, Prisma } from "../../generated/prisma/client";
-import { PrismaService } from "../../prisma/prisma.service";
-import { toUserSummaryDto } from "../../users/dto/user-profile.dto";
-import { PantryAccessService } from "../pantry-access.service";
+import { Paginated, toSkipTake } from "../../common/dto/pagination.dto.js";
+import { InviteStatus, Prisma } from "../../generated/prisma/client.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { toUserSummaryDto } from "../../users/dto/user-profile.dto.js";
+import { PantryAccessService } from "../pantry-access.service.js";
 import {
   CreateInviteDto,
   ListInvitesQueryDto,
   PantryInviteDto,
   RespondToInviteDto,
-} from "./dto/invite.dto";
+} from "./dto/invite.dto.js";
 
 const INVITE_INCLUDE = {
   pantry: { select: { pantryName: true } },

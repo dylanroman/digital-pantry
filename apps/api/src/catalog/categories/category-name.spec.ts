@@ -1,4 +1,4 @@
-import { categoryKey, normalizeCategoryName } from "./category-name";
+import { categoryKey, normalizeCategoryName } from "./category-name.js";
 
 describe("normalizeCategoryName", () => {
   it.each([

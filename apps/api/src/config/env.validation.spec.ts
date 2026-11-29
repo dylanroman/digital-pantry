@@ -1,4 +1,4 @@
-import { parseCorsOrigins, validateEnv } from "./env.validation";
+import { parseCorsOrigins, validateEnv } from "./env.validation.js";
 
 const SECRET = "a".repeat(48);
 const BASE = {

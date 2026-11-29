@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
 
-import { Paginated, toSkipTake } from "../common/dto/pagination.dto";
-import { Prisma } from "../generated/prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
+import { Paginated, toSkipTake } from "../common/dto/pagination.dto.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 import {
   CreatePantryDto,
   ListPantriesQueryDto,
@@ -10,8 +10,8 @@ import {
   PantryDto,
   toPantryDto,
   UpdatePantryDto,
-} from "./dto/pantry.dto";
-import { PantryAccessService } from "./pantry-access.service";
+} from "./dto/pantry.dto.js";
+import { PantryAccessService } from "./pantry-access.service.js";
 
 @Injectable()
 export class PantriesService {

@@ -1,10 +1,10 @@
-import fixture from "../../../../test/fixtures/fdc-branded-2517161.json";
+import fixture from "../../../../test/fixtures/fdc-branded-2517161.json" with { type: "json" };
 import {
   fdcCategoryName,
   mapFdcFood,
   normalizeUnitName,
   toUsdaDataType,
-} from "./usda-food.mapper";
+} from "./usda-food.mapper.js";
 
 /** Real FDC response: Cheerios, 20 GRM serving, nutrients per 100 g. */
 describe("mapFdcFood", () => {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { FOODS, NUTRIENTS, UNITS, BRANDS } from "../prisma/seed-data";
-import { AllExceptionsFilter } from "../src/common/filters/all-exceptions.filter";
+import { FOODS, NUTRIENTS, UNITS, BRANDS } from "../prisma/seed-data.js";
+import { AllExceptionsFilter } from "../src/common/filters/all-exceptions.filter.js";
 import {
   createPantry,
   createTestApp,
@@ -10,7 +10,7 @@ import {
   RegisteredUser,
   resetDatabase,
   TestContext,
-} from "./utils/test-app";
+} from "./utils/test-app.js";
 
 /** Verifies the keys, foreign keys, and checks from the ERD at the database level. */
 describe("Database constraints (e2e)", () => {

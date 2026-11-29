@@ -10,8 +10,8 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 
-import { Prisma } from "../../generated/prisma/client";
-import { ErrorDetailDto, ErrorResponseDto } from "../dto/error-response.dto";
+import { Prisma } from "../../generated/prisma/client.js";
+import { ErrorDetailDto, ErrorResponseDto } from "../dto/error-response.dto.js";
 
 interface NormalizedError {
   statusCode: number;

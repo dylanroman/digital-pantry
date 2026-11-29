@@ -2,8 +2,8 @@ import "dotenv/config";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 
-import { PrismaClient } from "../src/generated/prisma/client";
-import { seedCatalog } from "./seed-catalog";
+import { PrismaClient } from "../src/generated/prisma/client.js";
+import { seedCatalog } from "./seed-catalog.js";
 
 /** `pnpm db:seed` — loads the sample food catalog (units, brands, nutrients, foods). */
 async function main(): Promise<void> {

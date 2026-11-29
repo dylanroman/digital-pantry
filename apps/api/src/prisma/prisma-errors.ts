@@ -1,4 +1,4 @@
-import { Prisma } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client.js";
 
 /** Prisma error codes the API handles explicitly. */
 export const PrismaErrorCode = {

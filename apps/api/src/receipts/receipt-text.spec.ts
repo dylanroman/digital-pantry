@@ -1,4 +1,4 @@
-import { expandReceiptText, receiptLineKey } from "./receipt-text";
+import { expandReceiptText, receiptLineKey } from "./receipt-text.js";
 
 describe("receiptLineKey", () => {
   it("normalizes case, punctuation, prices and item codes", () => {

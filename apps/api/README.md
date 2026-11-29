@@ -198,7 +198,7 @@ The ERD leaves some details open. These are the choices made:
 | Auth tokens      | `@nestjs/jwt` (HS256 JWT access tokens)                           |
 | Validation       | `class-validator` + `class-transformer`, global `ValidationPipe`  |
 | API docs         | `@nestjs/swagger` (OpenAPI 3)                                     |
-| Rate limiting    | `@nestjs/throttler`                                               |
+| Rate limiting    | `RateLimitGuard` (`src/common/rate-limit`, in memory)             |
 | Security headers | `helmet`                                                          |
 | Logging          | `nestjs-pino` (structured JSON, pretty in development)            |
 | Tests            | Jest 30 + ts-jest, Supertest                                      |
@@ -230,7 +230,7 @@ apps/api/
 ├── prisma.config.ts                 # Prisma CLI config: schema, migrations, seed, DATABASE_URL
 ├── src/
 │   ├── main.ts                      # Bootstrap
-│   ├── app.module.ts                # Config, logging, throttler, global pipe/filter/interceptor
+│   ├── app.module.ts                # Config, logging, rate limits, global pipe/filter/interceptor
 │   ├── app.setup.ts                 # Helmet, CORS, trust proxy, Swagger (shared with e2e tests)
 │   ├── config/env.validation.ts     # Environment-variable schema + validation
 │   ├── prisma/                      # PrismaService (pg driver adapter), Prisma error helpers
@@ -2677,7 +2677,7 @@ Every endpoint is documented with its success response, error responses and requ
 3. **Run:** `NODE_ENV=production node apps/api/dist/main.js`. The process handles `SIGTERM` gracefully and closes the database pool.
 4. **Required settings:** set `NODE_ENV=production`, `DATABASE_URL`, and a unique random `JWT_SECRET` of 32+ characters (the placeholder is rejected). Set `CORS_ORIGINS` to your real frontend origins.
 5. **Behind a load balancer or proxy:** set `TRUST_PROXY=true` so rate limiting and logs see the real client IP. Terminate TLS at the proxy. Helmet always sends `Strict-Transport-Security`, and in production its CSP also adds `upgrade-insecure-requests`.
-6. **Rate-limit storage is in memory, per instance.** With more than one API instance, either put a shared store (e.g. Redis via a `ThrottlerStorage`) behind `@nestjs/throttler`, or also rate-limit at the gateway.
+6. **Rate-limit storage is in memory, per instance.** With more than one API instance, either back `RateLimitStore` with a shared store (e.g. Redis), or also rate-limit at the gateway. (`@nestjs/throttler` was replaced because it is CommonJS and `require()`s NestJS 12's ES modules, which Vercel's function loader refuses.)
 7. **Swagger:** consider `SWAGGER_ENABLED=false` on public deployments.
 8. **Health checks:** point liveness/readiness probes at `GET /health`. It returns `503` when the database is unreachable.
 9. **Secret rotation:** changing `JWT_SECRET` invalidates every issued token immediately, so all users must log in again.

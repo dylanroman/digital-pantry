@@ -5,24 +5,24 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { Paginated, toSkipTake } from "../../common/dto/pagination.dto";
-import { validationError } from "../../common/validation/validation-exception.factory";
+import { Paginated, toSkipTake } from "../../common/dto/pagination.dto.js";
+import { validationError } from "../../common/validation/validation-exception.factory.js";
 import {
   type Food,
   FoodSourceType,
   Prisma,
   type ServingSize,
   type UserFood,
-} from "../../generated/prisma/client";
-import { isPrismaError, PrismaErrorCode } from "../../prisma/prisma-errors";
-import { PrismaService } from "../../prisma/prisma.service";
-import { visibleFoodWhere } from "./food-access";
+} from "../../generated/prisma/client.js";
+import { isPrismaError, PrismaErrorCode } from "../../prisma/prisma-errors.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { visibleFoodWhere } from "./food-access.js";
 import type {
   CreateFoodDto,
   FoodNutrientInputDto,
   ListFoodsQueryDto,
   UpdateFoodDto,
-} from "./dto/food-input.dto";
+} from "./dto/food-input.dto.js";
 import {
   FOOD_DETAIL_INCLUDE,
   FOOD_SUMMARY_INCLUDE,
@@ -30,7 +30,7 @@ import {
   type FoodSummaryDto,
   toFoodDetailDto,
   toFoodSummaryDto,
-} from "./dto/food.dto";
+} from "./dto/food.dto.js";
 
 function foodOrderBy({
   sortBy,

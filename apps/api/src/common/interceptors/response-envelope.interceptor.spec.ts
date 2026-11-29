@@ -1,8 +1,8 @@
 import { CallHandler, ExecutionContext } from "@nestjs/common";
 import { lastValueFrom, of } from "rxjs";
 
-import { Paginated } from "../dto/pagination.dto";
-import { ResponseEnvelopeInterceptor } from "./response-envelope.interceptor";
+import { Paginated } from "../dto/pagination.dto.js";
+import { ResponseEnvelopeInterceptor } from "./response-envelope.interceptor.js";
 
 const run = (body: unknown) =>
   lastValueFrom(

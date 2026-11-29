@@ -8,23 +8,23 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { ThrottlerGuard } from "@nestjs/throttler";
 
-import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
-import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Public } from "../../common/decorators/public.decorator";
+import { RateLimitGuard } from "../../common/rate-limit/rate-limit.js";
+import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
+import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
+import { Public } from "../../common/decorators/public.decorator.js";
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
-} from "../../common/swagger/api-responses.decorator";
-import { AuthResponseDto } from "../dto/auth-response.dto";
-import { SignInMethodsDto } from "../dto/sign-in-methods.dto";
+} from "../../common/swagger/api-responses.decorator.js";
+import { AuthResponseDto } from "../dto/auth-response.dto.js";
+import { SignInMethodsDto } from "../dto/sign-in-methods.dto.js";
 import {
   GoogleIdTokenDto,
   GoogleLinkWithPasswordDto,
   GoogleSignInResponseDto,
-} from "./dto/google.dto";
-import { GoogleAuthService } from "./google-auth.service";
+} from "./dto/google.dto.js";
+import { GoogleAuthService } from "./google-auth.service.js";
 
 @ApiTags("Auth")
 @Controller("auth/google")
@@ -32,7 +32,7 @@ export class GoogleAuthController {
   constructor(private readonly google: GoogleAuthService) {}
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(RateLimitGuard)
   @Post()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -52,7 +52,7 @@ export class GoogleAuthController {
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(RateLimitGuard)
   @Post("link-with-password")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

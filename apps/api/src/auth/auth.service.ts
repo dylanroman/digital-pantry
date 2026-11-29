@@ -9,18 +9,18 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 
-import { normalizeEmail } from "../common/utils/normalize";
-import { EnvironmentVariables } from "../config/env.validation";
-import { PrismaErrorCode, isPrismaError } from "../prisma/prisma-errors";
-import { PrismaService } from "../prisma/prisma.service";
+import { normalizeEmail } from "../common/utils/normalize.js";
+import { EnvironmentVariables } from "../config/env.validation.js";
+import { PrismaErrorCode, isPrismaError } from "../prisma/prisma-errors.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 import {
   toUserProfileDto,
   UserProfileDto,
-} from "../users/dto/user-profile.dto";
-import { AuthResponseDto } from "./dto/auth-response.dto";
-import { LoginDto, RegisterDto } from "./dto/auth.dto";
-import { AccessTokenPayload } from "./jwt-payload";
-import { PasswordService } from "./password.service";
+} from "../users/dto/user-profile.dto.js";
+import { AuthResponseDto } from "./dto/auth-response.dto.js";
+import { LoginDto, RegisterDto } from "./dto/auth.dto.js";
+import { AccessTokenPayload } from "./jwt-payload.js";
+import { PasswordService } from "./password.service.js";
 
 const INVALID_CREDENTIALS = "Invalid email or password";
 const EMAIL_TAKEN = "An account with this email already exists";

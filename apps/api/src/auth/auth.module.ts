@@ -3,15 +3,15 @@ import { ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
 
-import { EnvironmentVariables } from "../config/env.validation";
-import { UsersModule } from "../users/users.module";
-import { AuthController } from "./auth.controller";
-import { AuthService } from "./auth.service";
-import { GoogleAuthController } from "./google/google-auth.controller";
-import { GoogleAuthService } from "./google/google-auth.service";
-import { GoogleIdTokenVerifier } from "./google/google-id-token.verifier";
-import { JwtAuthGuard } from "./jwt-auth.guard";
-import { PasswordService } from "./password.service";
+import { EnvironmentVariables } from "../config/env.validation.js";
+import { UsersModule } from "../users/users.module.js";
+import { AuthController } from "./auth.controller.js";
+import { AuthService } from "./auth.service.js";
+import { GoogleAuthController } from "./google/google-auth.controller.js";
+import { GoogleAuthService } from "./google/google-auth.service.js";
+import { GoogleIdTokenVerifier } from "./google/google-id-token.verifier.js";
+import { JwtAuthGuard } from "./jwt-auth.guard.js";
+import { PasswordService } from "./password.service.js";
 
 @Module({
   imports: [

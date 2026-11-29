@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { map, Observable } from "rxjs";
 
-import { Paginated, PaginationMetaDto } from "../dto/pagination.dto";
+import { Paginated, PaginationMetaDto } from "../dto/pagination.dto.js";
 
 export interface SuccessEnvelope<T> {
   success: true;

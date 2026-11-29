@@ -14,8 +14,8 @@ import { resolve } from "node:path";
 import {
   categoryKey,
   normalizeCategoryName,
-} from "../src/catalog/categories/category-name";
-import { csvRows } from "../prisma/csv";
+} from "../src/catalog/categories/category-name.js";
+import { csvRows } from "../prisma/csv.js";
 
 const dataset = process.argv[2] ?? "unknown";
 const minFoods = Number(process.argv[3] ?? 100);
@@ -74,7 +74,7 @@ async function main() {
     categories,
   };
   const path = resolve(
-    __dirname,
+    import.meta.dirname,
     "../prisma/data/usda-branded-food-categories.json",
   );
   writeFileSync(path, `${JSON.stringify(output, null, 2)}\n`);
