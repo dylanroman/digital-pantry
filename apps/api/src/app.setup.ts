@@ -1,7 +1,8 @@
 import { ConfigService } from "@nestjs/config";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import helmet from "helmet";
+import type { RequestHandler } from "express";
+import helmetImport, { type HelmetOptions } from "helmet";
 import { Logger } from "nestjs-pino";
 
 import {
@@ -9,6 +10,12 @@ import {
   NodeEnv,
   parseCorsOrigins,
 } from "./config/env.validation.js";
+
+// At runtime this default import is helmet(). Vercel's build type-checks it
+// against helmet's CommonJS types, where it is the module object (with the
+// function as .default), so take either and type it ourselves.
+const helmet = ((helmetImport as unknown as { default?: unknown }).default ??
+  helmetImport) as (options?: Readonly<HelmetOptions>) => RequestHandler;
 
 /**
  * HTTP-level configuration shared by main.ts and the e2e tests, so tests run
