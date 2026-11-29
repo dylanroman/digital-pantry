@@ -72,7 +72,9 @@ export class FdcClient {
     const search = new URLSearchParams(params).toString();
     const url = `${baseUrl}${path}${search ? `?${search}` : ""}`;
 
-    let response: Response;
+    // Typed from fetch, not the global `Response`: @types/node leaves that
+    // empty when it expects a DOM lib, and Vercel's build type-checks so.
+    let response: Awaited<ReturnType<typeof fetch>>;
     try {
       response = await fetch(url, {
         headers: { "X-Api-Key": apiKey, Accept: "application/json" },
