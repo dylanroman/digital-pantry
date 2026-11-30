@@ -39,11 +39,10 @@ import {
 import { FoodDetailsDialog } from "../foods/food-details-dialog";
 import type { FoodLookups } from "../foods/food-fields";
 import { AddFoodDialog } from "./add-food-dialog";
-import { ScanOutDialog } from "./scan-out-dialog";
-import { VoiceDialog } from "./voice-dialog";
 import { MembersPanel } from "./members-panel";
 import { PantryFoodCard } from "./pantry-food-card";
 import { PantrySettings } from "./pantry-settings";
+import { RemoveItemsDialog } from "./remove-items-dialog";
 import { EditItemDialog } from "./edit-item-dialog";
 import { SummaryCards, type FoodFilter } from "./summary-cards";
 
@@ -216,11 +215,7 @@ export function PantryDashboard({
             {pantry.role === "OWNER" ? (
               <PantrySettings pantry={pantry} />
             ) : null}
-            <ScanOutDialog
-              pantryId={pantry.pantryId}
-              pantryName={pantry.pantryName}
-            />
-            <VoiceDialog
+            <RemoveItemsDialog
               pantryId={pantry.pantryId}
               pantryName={pantry.pantryName}
               foods={foods}
@@ -233,6 +228,8 @@ export function PantryDashboard({
             </Button>
             <AddFoodDialog
               pantryId={pantry.pantryId}
+              pantryName={pantry.pantryName}
+              foods={foods}
               existingFoodIds={existingFoodIds}
               lookups={lookups}
             />
@@ -259,10 +256,12 @@ export function PantryDashboard({
             <EmptyState
               icon={<ShoppingBasket aria-hidden="true" />}
               title="This pantry is empty"
-              description="Add foods from the USDA database, a barcode or a receipt, or create your own."
+              description="Add foods from the USDA database, a barcode, a receipt or your voice, or create your own."
               action={
                 <AddFoodDialog
                   pantryId={pantry.pantryId}
+                  pantryName={pantry.pantryName}
+                  foods={foods}
                   existingFoodIds={existingFoodIds}
                   lookups={lookups}
                 />

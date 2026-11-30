@@ -7,6 +7,7 @@ import {
 } from "@repo/ui/card";
 import type { Metadata } from "next";
 
+import { InstallApp } from "@/components/account/install-app";
 import { ProfileForm } from "@/components/account/profile-form";
 import { SignInMethods } from "@/components/account/sign-in-methods";
 import { GoogleNotice } from "@/components/auth/google-notice";
@@ -82,6 +83,20 @@ export default async function AccountPage({
               methods={methods}
               googleEnabled={methods.googleAvailable && isGoogleSignInEnabled()}
             />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-xl">
+              Install the app
+            </CardTitle>
+            <CardDescription>
+              Open Digital Pantry from your home screen or desktop, in its own
+              window.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InstallApp />
           </CardContent>
         </Card>
       </div>

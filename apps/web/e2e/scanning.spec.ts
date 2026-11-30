@@ -274,8 +274,13 @@ test("scan a package to use one, then to remove it", async ({
     card.getByRole("button", { name: /^Quantity 2\./ }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Scan to remove" }).click();
-  const dialog = page.getByRole("dialog", { name: "Scan to use or remove" });
+  await page.getByRole("button", { name: "Remove items" }).click();
+  const dialog = page.getByRole("dialog", { name: "Use or remove items" });
+  // Barcode is the first tab.
+  await expect(dialog.getByRole("tab", { name: "Barcode" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   const scan = async (code: string) => {
     await dialog.getByRole("textbox", { name: "Barcode number" }).fill(code);
     await dialog.getByRole("button", { name: "Look up" }).click();

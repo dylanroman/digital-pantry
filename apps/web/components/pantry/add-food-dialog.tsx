@@ -39,6 +39,7 @@ import {
 import type {
   FoodSummary,
   PaginationMeta,
+  PantryFood,
   UsdaSearchResult,
 } from "@/lib/api/types";
 import { formatQuantity, isValidQuantity } from "@/lib/decimal";
@@ -59,9 +60,13 @@ import {
   USDA_DATASET_LABEL,
 } from "../foods/food-meta";
 import { BarcodeScanner } from "./barcode-scanner";
+import { VoicePanel } from "./voice-panel";
 
 type AddFoodDialogProps = {
   pantryId: string;
+  pantryName: string;
+  /** What's in the pantry now, for the voice tab's top-ups. */
+  foods: PantryFood[];
   existingFoodIds: Set<string>;
   lookups: FoodLookups;
 };
@@ -85,6 +90,8 @@ function checkItem(details: ItemDetails): FieldErrors {
 
 export function AddFoodDialog({
   pantryId,
+  pantryName,
+  foods,
   existingFoodIds,
   lookups,
 }: AddFoodDialogProps) {
@@ -134,12 +141,17 @@ export function AddFoodDialog({
           <DialogTitle>Add food</DialogTitle>
           <DialogDescription>
             Search the USDA FoodData Central database, scan a barcode, pick
-            something already in your catalog, or create your own food.
+            something already in your catalog, create your own food, or say what
+            you bought.
           </DialogDescription>
         </DialogHeader>
         {open ? (
           <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+            {/* The voice tab sets a quantity per item instead. */}
+            <div
+              className="grid gap-4 sm:grid-cols-[8rem_1fr]"
+              hidden={tab === "voice"}
+            >
               <FormField
                 id="add-quantity"
                 label="Quantity"
@@ -173,11 +185,13 @@ export function AddFoodDialog({
               </FormField>
             </div>
             <Tabs value={tab} onValueChange={setTab}>
-              <TabsList>
+              {/* Five tabs: scroll sideways on narrow phones. */}
+              <TabsList className="overflow-x-auto [scrollbar-width:none] [&>*]:whitespace-nowrap">
                 <TabsTrigger value="usda">USDA search</TabsTrigger>
                 <TabsTrigger value="barcode">Barcode</TabsTrigger>
                 <TabsTrigger value="catalog">My catalog</TabsTrigger>
                 <TabsTrigger value="custom">Custom</TabsTrigger>
+                <TabsTrigger value="voice">Voice</TabsTrigger>
               </TabsList>
               <TabsContent value="usda">
                 <UsdaTab {...shared} existingFoodIds={existingFoodIds} />
@@ -190,6 +204,15 @@ export function AddFoodDialog({
               </TabsContent>
               <TabsContent value="custom">
                 <CustomTab {...shared} lookups={lookups} />
+              </TabsContent>
+              <TabsContent value="voice">
+                <VoicePanel
+                  mode="add"
+                  pantryId={pantryId}
+                  pantryName={pantryName}
+                  foods={foods}
+                  onDone={shared.onDone}
+                />
               </TabsContent>
             </Tabs>
           </div>

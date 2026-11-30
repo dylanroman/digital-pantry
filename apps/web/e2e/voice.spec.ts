@@ -75,9 +75,17 @@ const quantity = (page: Page, name: string, value: string) =>
       .getByRole("button", { name: new RegExp(`^Quantity ${value}\\.`) }),
   ).toBeVisible();
 
-async function openVoice(page: Page) {
-  await page.getByRole("button", { name: "Voice", exact: true }).click();
-  return page.getByRole("dialog", { name: "Update by voice" });
+/** Opens the Voice tab of Add food or of Remove items. */
+async function openVoice(page: Page, mode: "add" | "remove") {
+  await page
+    .getByRole("button", { name: mode === "add" ? "Add food" : "Remove items" })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: mode === "add" ? "Add food" : "Use or remove items",
+  });
+  await dialog.getByRole("tab", { name: "Voice" }).click();
+  return dialog;
 }
 
 test("add several foods by voice", async ({ page, user: _user }) => {
@@ -87,12 +95,11 @@ test("add several foods by voice", async ({ page, user: _user }) => {
   await createPantryViaUi(page, "Voice Pantry");
   await addFromCatalog(page, "eggs", "Large Eggs", "6");
 
-  const dialog = await openVoice(page);
-  // Adding is the default.
-  await expect(dialog.getByRole("tab", { name: "Add" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const dialog = await openVoice(page, "add");
+  // Each item gets its own quantity, so the dialog's Quantity field is hidden.
+  await expect(
+    dialog.getByRole("textbox", { name: "Quantity", exact: true }),
+  ).toBeHidden();
   await dialog.getByRole("button", { name: "Speak" }).click();
   await expect(
     dialog.getByRole("textbox", { name: "What did you buy?" }),
@@ -141,8 +148,7 @@ test("remove several foods by voice", async ({ page, user: _user }) => {
   await addFromCatalog(page, "milk", "Whole Milk", "2");
   await addFromCatalog(page, "banana", "Banana", "6");
 
-  const dialog = await openVoice(page);
-  await dialog.getByRole("tab", { name: "Remove" }).click();
+  const dialog = await openVoice(page, "remove");
 
   // A blocked microphone explains what to do.
   await dialog.getByRole("button", { name: "Speak" }).click();
@@ -190,25 +196,27 @@ test("type what you used, and fix the matches", async ({
   await addFromCatalog(page, "eggs", "Large Eggs", "6");
   await addFromCatalog(page, "oats", "Rolled Oats", "2");
 
-  const dialog = await openVoice(page);
+  // Typed in Add food: "ate" sounds like removing, so it points to Remove.
+  const add = await openVoice(page, "add");
   await expect(
-    dialog.getByText(/Voice input isn't available in this browser/),
+    add.getByText(/Voice input isn't available in this browser/),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Speak" })).toHaveCount(0);
-
-  // Typed on the Add tab: "ate" sounds like removing, so it offers to switch.
-  await dialog
+  await expect(add.getByRole("button", { name: "Speak" })).toHaveCount(0);
+  await add
     .getByRole("textbox", { name: "What did you buy?" })
     .fill("ate some oatmeal and 2 eggs");
-  await dialog.getByRole("button", { name: "Find items" }).click();
+  await add.getByRole("button", { name: "Find items" }).click();
   await expect(
-    dialog.getByText("That sounds like removing items."),
+    add.getByText(/That sounds like removing items\. .*Remove items/),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Switch to Remove" }).click();
-  await expect(dialog.getByRole("tab", { name: "Remove" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await page.keyboard.press("Escape");
+  await expect(add).toBeHidden();
+
+  const dialog = await openVoice(page, "remove");
+  await dialog
+    .getByRole("textbox", { name: "What did you use or throw out?" })
+    .fill("ate some oatmeal and 2 eggs");
+  await dialog.getByRole("button", { name: "Find items" }).click();
 
   const list = dialog.getByRole("list", { name: "Items to update" });
   // "oatmeal" isn't a name in the pantry: choose it by hand.

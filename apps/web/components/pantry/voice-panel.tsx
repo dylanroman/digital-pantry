@@ -2,18 +2,9 @@
 
 import { Alert } from "@repo/ui/alert";
 import { Button } from "@repo/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
 import { NativeSelect } from "@repo/ui/native-select";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
 import { toast } from "@repo/ui/toaster";
 import { CircleAlert, Loader2, Mic, Search, Square } from "lucide-react";
@@ -60,7 +51,7 @@ import {
 
 type Mode = "add" | "remove";
 
-type VoiceDialogProps = {
+type VoiceProps = {
   pantryId: string;
   pantryName: string;
   foods: PantryFood[];
@@ -72,41 +63,17 @@ const EXAMPLES: Record<Mode, string> = {
 };
 
 /**
- * Say (or type) what you bought or used up, check the matches, then update
- * the pantry in one go. Nothing changes until the list is confirmed.
+ * Say (or type) what you bought (`mode="add"`, in Add food) or used up
+ * (`mode="remove"`, in Remove items), check the matches, then update the
+ * pantry in one go. Nothing changes until the list is confirmed.
  */
-export function VoiceDialog(props: VoiceDialogProps) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <Mic aria-hidden="true" />
-          Voice
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Update by voice</DialogTitle>
-          <DialogDescription>
-            Say what you bought or what you used up. You&apos;ll check the list
-            before {props.pantryName} changes.
-          </DialogDescription>
-        </DialogHeader>
-        {open ? <VoiceBody {...props} onDone={() => setOpen(false)} /> : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function VoiceBody({
+export function VoicePanel({
+  mode,
   pantryId,
   pantryName,
   foods,
   onDone,
-}: VoiceDialogProps & { onDone: () => void }) {
-  const [mode, setMode] = useState<Mode>("add");
+}: VoiceProps & { mode: Mode; onDone: () => void }) {
   const [speech] = useState(isSpeechSupported);
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
@@ -118,7 +85,7 @@ function VoiceBody({
   const heardRef = useRef(false);
   const stopRef = useRef<(() => void) | null>(null);
 
-  // Release the microphone when the dialog closes.
+  // Release the microphone when the tab or dialog closes.
   useEffect(() => () => stopRef.current?.(), []);
 
   function updateText(value: string) {
@@ -159,7 +126,7 @@ function VoiceBody({
     stopRef.current = session.stop;
   }
 
-  // "I bought …" on the Remove tab (or "I used …" on Add): offer to switch.
+  // "I bought …" while removing (or "I used …" while adding): say where to go.
   const intent = useMemo(
     () => (query ? spokenIntent(readSpokenItems(query.text)) : null),
     [query],
@@ -167,17 +134,6 @@ function VoiceBody({
 
   return (
     <div className="space-y-4">
-      <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)}>
-        <TabsList aria-label="What to do">
-          <TabsTrigger value="add" disabled={busy}>
-            Add
-          </TabsTrigger>
-          <TabsTrigger value="remove" disabled={busy}>
-            Remove
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -264,11 +220,10 @@ function VoiceBody({
 
       {intent && intent !== mode && !busy ? (
         <Alert>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            That sounds like {intent === "add" ? "adding" : "removing"} items.
-            <Button size="sm" variant="outline" onClick={() => setMode(intent)}>
-              Switch to {intent === "add" ? "Add" : "Remove"}
-            </Button>
+          <p>
+            {intent === "add"
+              ? "That sounds like adding items. To add them, close this and use Add food, then Voice."
+              : "That sounds like removing items. To remove them, close this and use Remove items, then Voice."}
           </p>
         </Alert>
       ) : null}
@@ -298,7 +253,7 @@ function VoiceBody({
   );
 }
 
-type ReviewProps = VoiceDialogProps & {
+type ReviewProps = VoiceProps & {
   text: string;
   onBusy: (busy: boolean) => void;
   onDone: () => void;

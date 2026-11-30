@@ -10,12 +10,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@repo/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import {
   CheckCircle2,
   CircleAlert,
   Loader2,
   Minus,
-  ScanBarcode,
+  PackageMinus,
   Trash2,
 } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -30,45 +31,79 @@ import type { PantryFood } from "@/lib/api/types";
 import { compareQuantity, formatQuantity } from "@/lib/decimal";
 
 import { BarcodeScanner } from "./barcode-scanner";
+import { VoicePanel } from "./voice-panel";
 
-type ScanOutDialogProps = {
+type RemoveItemsDialogProps = {
   pantryId: string;
   pantryName: string;
+  foods: PantryFood[];
 };
 
 /** What happened to a scanned item in this dialog. */
 type Outcome = { kind: "used"; left: string } | { kind: "removed" };
 
 /**
- * Scan a package you're using up or throwing away: find it in the pantry by
- * its barcode, then use one or remove it. Stays open for the next scan.
+ * Take things out of the pantry: scan a package's barcode to use one or
+ * remove it (stays open for the next scan), or say what you used up.
  */
-export function ScanOutDialog({ pantryId, pantryName }: ScanOutDialogProps) {
+export function RemoveItemsDialog({
+  pantryId,
+  pantryName,
+  foods,
+}: RemoveItemsDialogProps) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("barcode");
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) setTab("barcode");
+  }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <ScanBarcode aria-hidden="true" />
-          Scan to remove
+          <PackageMinus aria-hidden="true" />
+          Remove items
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Scan to use or remove</DialogTitle>
+          <DialogTitle>Use or remove items</DialogTitle>
           <DialogDescription>
-            Scan the barcode of something you&apos;re using up or throwing away
-            to update {pantryName}.
+            Scan the barcode of something you&apos;re using up or throwing away,
+            or say what you used, to update {pantryName}.
           </DialogDescription>
         </DialogHeader>
-        {open ? <ScanOut pantryId={pantryId} pantryName={pantryName} /> : null}
+        {open ? (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>
+              <TabsTrigger value="barcode">Barcode</TabsTrigger>
+              <TabsTrigger value="voice">Voice</TabsTrigger>
+            </TabsList>
+            <TabsContent value="barcode">
+              <ScanOut pantryId={pantryId} pantryName={pantryName} />
+            </TabsContent>
+            <TabsContent value="voice">
+              <VoicePanel
+                mode="remove"
+                pantryId={pantryId}
+                pantryName={pantryName}
+                foods={foods}
+                onDone={() => onOpenChange(false)}
+              />
+            </TabsContent>
+          </Tabs>
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ScanOut({ pantryId, pantryName }: ScanOutDialogProps) {
+function ScanOut({
+  pantryId,
+  pantryName,
+}: Omit<RemoveItemsDialogProps, "foods">) {
   const [code, setCode] = useState<string | null>(null);
   const [items, setItems] = useState<PantryFood[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
