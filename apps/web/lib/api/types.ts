@@ -135,6 +135,16 @@ export interface FoodDetail extends FoodSummary {
   nutrients: FoodNutrient[];
 }
 
+/** A food on a pantry's grocery list: used up or removed from the pantry. */
+export interface GroceryItem {
+  pantryId: string;
+  pantryName: string;
+  foodId: string;
+  /** Ticked off. */
+  checked: boolean;
+  food: FoodSummary;
+}
+
 export interface PantryFood {
   pantryId: string;
   foodId: string;

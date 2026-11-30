@@ -71,11 +71,11 @@ test("an existing account confirms its password before Google is linked", async 
   ).toBeVisible();
   await expect(page.getByText(existing.email)).toBeVisible();
 
-  await page.getByLabel("Password").fill("Not-The-Password-1");
+  await page.getByLabel("Password", { exact: true }).fill("Not-The-Password-1");
   await page.getByRole("button", { name: "Link Google and log in" }).click();
   await expect(page.getByText("That password isn't right.")).toBeVisible();
 
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Link Google and log in" }).click();
   await expect(page).toHaveURL(/\/pantries$/);
   await expect(page.getByText("Ada Lovelace")).toBeVisible();
@@ -128,7 +128,7 @@ test("a Google-only account can add a password", async ({ page }) => {
   await page.goto("/account");
   await page.getByText("Add a password (optional)").click();
   await page.getByLabel("New password").fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Confirm password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Set password" }).click();
   await expect(page.getByText("Password set.", { exact: false })).toBeVisible();
   await expect(
@@ -137,7 +137,7 @@ test("a Google-only account can add a password", async ({ page }) => {
 
   await logOut(page);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/pantries$/);
 });

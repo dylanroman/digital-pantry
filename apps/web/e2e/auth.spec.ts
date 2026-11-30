@@ -15,7 +15,7 @@ test("sign up, log out, and log back in", async ({ page }) => {
   await page.getByLabel("Last name").fill("Hopper");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Confirm password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/pantries$/);
@@ -33,7 +33,7 @@ test("sign up, log out, and log back in", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel("Email").fill(email.toUpperCase());
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/pantries$/);
 });
@@ -44,7 +44,7 @@ test("shows server-side validation from the API", async ({ page }) => {
   await page.getByLabel("Last name").fill("Password");
   await page.getByLabel("Email").fill(`e2e-${randomUUID()}@example.com`);
   await page.getByLabel("Password", { exact: true }).fill("short");
-  await page.getByLabel("Confirm password").fill("short");
+  await page.getByLabel("Confirm password", { exact: true }).fill("short");
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(
@@ -58,7 +58,7 @@ test("rejects a wrong password", async ({ page }) => {
   const user = await createUser();
   await page.goto("/login");
   await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill("Wrong-Password-1");
+  await page.getByLabel("Password", { exact: true }).fill("Wrong-Password-1");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Invalid email or password" }),
@@ -73,7 +73,7 @@ test("redirects signed-out users to login and back afterwards", async ({
   await expect(page).toHaveURL(/\/login\?next=%2Ffoods%3Fshow%3Dusda$/);
 
   await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/foods\?show=usda$/);
 });
@@ -89,4 +89,35 @@ test("an invalid session cookie sends the user to log in again", async ({
   await page.goto("/pantries");
   await expect(page).toHaveURL(/\/login\?expired=1$/);
   await expect(page.getByText("Your session ended")).toBeVisible();
+});
+
+test("show and hide the password when signing up and logging in", async ({
+  page,
+}) => {
+  await page.goto("/signup");
+  const password = page.getByLabel("Password", { exact: true });
+  const confirm = page.getByLabel("Confirm password", { exact: true });
+  await password.fill("short");
+  await confirm.fill("other");
+  await expect(password).toHaveAttribute("type", "password");
+
+  // Each field has its own button, which keeps what was typed.
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("short");
+  await expect(confirm).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show confirm password" }).click();
+  await expect(confirm).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("nobody@example.com");
+  await password.fill("Wrong-Password-1");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  // Submitting hides it again.
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText(/invalid|incorrect/i)).toBeVisible();
+  await expect(password).toHaveAttribute("type", "password");
 });

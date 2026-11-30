@@ -59,6 +59,7 @@ The ERD source is [`docs/erd.mmd`](docs/erd.mmd) (Mermaid). It is the source of 
 | `UserFood`           | `user_food`            | PK `food_id`; FK (`food_id`, `source_type`) → `food`; `source_type` = `USER_DEFINED`; FK `created_by` → `user`                                                                        | subtype for user-defined foods                                                                         |
 | `FoodBrand`          | `food_brand`           | PK **and** FK `food_id` → `food`, FK `brand_id` → `brand`                                                                                                                             | optional brand (1 : 0..1)                                                                              |
 | `PantryFoodNote`     | `pantry_food_note`     | PK **and** FK (`pantry_id`, `food_id`) → `pantry_food`, `note` (CHECK 1–500 characters)                                                                                               | optional note on a pantry item (1 : 0..1)                                                              |
+| `GroceryItem`        | `grocery_item`         | PK (`pantry_id`, `food_id`), FK → `pantry`, FK → `food`, `checked` (default `false`)                                                                                                  | a pantry's grocery list: foods taken out of it                                                         |
 | `ServingSize`        | `serving_size`         | PK **and** FK `food_id` → `food`, `amount DECIMAL(10,3)` (CHECK > 0), FK `unit_id` → `unit`                                                                                           | optional serving size (1 : 0..1)                                                                       |
 | `FoodBarcode`        | `food_barcode`         | PK **and** FK `food_id` → `food`, `gtin` (CHECK: 14 digits, indexed)                                                                                                                  | optional barcode (1 : 0..1), set when a branded USDA food is imported                                  |
 | `FoodCategory`       | `food_category`        | PK **and** FK `food_id` → `food`, FK `category_id` → `category`                                                                                                                       | optional USDA category (1 : 0..1)                                                                      |
@@ -123,6 +124,7 @@ The schema is in **3NF, and in fact BCNF**: in every table, every determinant is
 | v7      | USDA Foundation and SR Legacy (generic) foods: `data_type` on `UsdaFood`/`FdcProduct`, `FdcNutrient`, `FdcProductNutrient`                    | `20261115090000_usda_generic_foods`                                |
 | v8      | A food's barcode (`FoodBarcode`), for scanning packages out of a pantry                                                                       | `20261115120000_food_barcodes`                                     |
 | v9      | Sign in with Google: the password moves to `UserPassword` (1 : 0..1), linked Google accounts in `UserOAuthAccount`                            | `20261115150000_google_sign_in`                                    |
+| v10     | The grocery list (`GroceryItem`): foods taken out of a pantry                                                                                 | `20261130120000_grocery_list`                                      |
 
 Each migration copies existing data into the new structure before dropping old columns.
 
@@ -137,6 +139,7 @@ Each migration copies existing data into the new structure before dropping old c
 | `pantry_food.food_id → food`                                                              | **NO ACTION** | Foods in a pantry can't be deleted. Checked late, so deleting a user can remove their own pantries and their own foods together           |
 | `usda_food`, `user_food`, `food_brand`, `food_category`, `serving_size` `.food_id → food` | CASCADE       | A food's subtype and optional rows go with it                                                                                             |
 | `pantry_food_note → pantry_food`                                                          | CASCADE       | A note goes with its pantry item (removing the food, or deleting the pantry)                                                              |
+| `grocery_item → pantry`, `grocery_item → food`                                            | CASCADE       | The list goes with its pantry; a deleted custom food comes off the lists                                                                  |
 | `food_category.category_id → category`                                                    | **RESTRICT**  | Categories in use can't be deleted                                                                                                        |
 | `user_food.created_by → user`                                                             | CASCADE       | A user's foods go with them (the trigger then deletes the `food`). If one is still in someone else's pantry, deleting the user is refused |
 | `food_brand.brand_id`, `serving_size.unit_id`, `nutrient.unit_id`                         | **RESTRICT**  | Catalog rows in use can't be deleted                                                                                                      |
@@ -371,6 +374,7 @@ Migrations in [`prisma/migrations`](prisma/migrations):
 8. `20261115090000_usda_generic_foods`: ERD v7. Adds the `usda_data_type` enum, `data_type` on `usda_food` (existing foods are `BRANDED`) and `fdc_product`, and the `fdc_nutrient` / `fdc_product_nutrient` tables with their CHECKs.
 9. `20261115120000_food_barcodes`: ERD v8. Creates `food_barcode` (CHECK: 14 digits) and backfills it for already-imported USDA foods whose product is in the local copy.
 10. `20261115150000_google_sign_in`: ERD v9. Creates `user_password`, copies every `user_auth.password_hash` into it, then drops that column; creates the `auth_provider` enum and `user_oauth_account`, with CHECKs.
+11. `20261130120000_grocery_list`: ERD v10. Creates `grocery_item` (empty; foods removed before it aren't listed).
 
 ---
 
@@ -518,6 +522,7 @@ Emails are trimmed, Unicode NFKC-normalized and lowercased before storage and lo
 | -------------------------------------------- | :--------------------------------------------------------------------------: | :----: | :---------: |
 | View pantry, members, pantry foods           |                                      ✅                                      |   ✅   |     404     |
 | Add / update / consume / remove pantry foods |                                      ✅                                      |   ✅   |     404     |
+| View and change the grocery list             |                                      ✅                                      |   ✅   |     404     |
 | Rename or delete pantry                      |                                      ✅                                      |  403   |     404     |
 | Invite, list sent invites, revoke invites    |                                      ✅                                      |  403   |     404     |
 | Remove another member                        |                                      ✅                                      |  403   |     404     |
@@ -618,6 +623,10 @@ Many list endpoints also take `sortOrder` (`asc` default, or `desc`), `sortBy` a
 | PATCH  | [`/pantries/:pantryId/foods/:foodId`](#patch-pantriespantryidfoodsfoodid)               | Bearer | Owner, member                            |
 | DELETE | [`/pantries/:pantryId/foods/:foodId`](#delete-pantriespantryidfoodsfoodid)              | Bearer | Owner, member                            |
 | POST   | [`/pantries/:pantryId/foods/:foodId/consume`](#post-pantriespantryidfoodsfoodidconsume) | Bearer | Owner, member                            |
+| GET    | [`/grocery-items`](#grocery-list)                                                       | Bearer | Any user (own pantries' lists)           |
+| PATCH  | [`/pantries/:pantryId/grocery-items/:foodId`](#grocery-list)                            | Bearer | Owner, member                            |
+| DELETE | [`/pantries/:pantryId/grocery-items/:foodId`](#grocery-list)                            | Bearer | Owner, member                            |
+| DELETE | [`/pantries/:pantryId/grocery-items`](#grocery-list)                                    | Bearer | Owner, member                            |
 | POST   | [`/foods`](#post-foods)                                                                 | Bearer | Any user (creates a user-defined food)   |
 | GET    | [`/foods`](#get-foods)                                                                  | Bearer | Any user (visible foods)                 |
 | GET    | [`/foods/:foodId`](#get-foodsfoodid)                                                    | Bearer | Any user (visible foods)                 |
@@ -1795,6 +1804,35 @@ When the last of it is consumed:
 | 401    | `UNAUTHORIZED`     | Missing/invalid token                         |
 | 404    | `NOT_FOUND`        | No access, or `Food not found in this pantry` |
 | 409    | `CONFLICT`         | `Cannot consume 5.000; only 1.250 available`  |
+
+---
+
+### Grocery list
+
+Each pantry has a grocery list, shared by its members. A food goes on it, unchecked, when it's removed from the pantry ([`DELETE`](#delete-pantriespantryidfoodsfoodid)) or the last of it is [consumed](#post-pantriespantryidfoodsfoodidconsume), and comes off when it's added to that pantry again (one at a time or in bulk). Changing the list never changes the pantry.
+
+**Grocery item object**
+
+| Field        | Type    | Notes                        |
+| ------------ | ------- | ---------------------------- |
+| `pantryId`   | uuid    |                              |
+| `pantryName` | string  |                              |
+| `foodId`     | uuid    |                              |
+| `checked`    | boolean | Ticked off                   |
+| `food`       | object  | As in a pantry food's `food` |
+
+| Endpoint                                           | Body                  | Success                                                                                                        |
+| -------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /grocery-items`                               |                       | `200`: items of every pantry you own or belong to, sorted by pantry, then food. Paginated (`page`, `pageSize`) |
+| `PATCH /pantries/:pantryId/grocery-items/:foodId`  | `{ "checked": true }` | `200`: the item                                                                                                |
+| `DELETE /pantries/:pantryId/grocery-items/:foodId` |                       | `204`                                                                                                          |
+| `DELETE /pantries/:pantryId/grocery-items`         |                       | `204`: the whole list is emptied (also when it already was)                                                    |
+
+| Status | Code               | When                                                         |
+| ------ | ------------------ | ------------------------------------------------------------ |
+| 400    | `VALIDATION_ERROR` | An id isn't a UUID, or `checked` isn't a boolean             |
+| 401    | `UNAUTHORIZED`     | Missing/invalid token                                        |
+| 404    | `NOT_FOUND`        | No access, or `Food not found on this pantry's grocery list` |
 
 ---
 

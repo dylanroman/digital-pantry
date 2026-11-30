@@ -405,8 +405,8 @@ export function PantryDashboard({
         }
         description={
           confirm?.kind === "use-last"
-            ? `This uses the remaining ${formatQuantity(confirm.item.quantity)} and removes it from the pantry.`
-            : "It will be taken off this pantry's list. The food stays in the catalog."
+            ? `This uses the remaining ${formatQuantity(confirm.item.quantity)} and moves it to the grocery list.`
+            : "It will be taken out of this pantry and added to the grocery list. The food stays in the catalog."
         }
         confirmLabel={confirm?.kind === "use-last" ? "Use it up" : "Remove"}
         cancelLabel="Keep it"

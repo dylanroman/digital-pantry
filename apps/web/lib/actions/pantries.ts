@@ -25,6 +25,7 @@ const pantryPath = (pantryId: string) => `/pantries/${seg(pantryId)}`;
 function refreshPantry(pantryId: string) {
   revalidatePath(`/pantries/${pantryId}`);
   revalidatePath("/pantries");
+  revalidatePath("/grocery-list");
 }
 
 // ---------------------------------------------------------------- pantries

@@ -18,7 +18,7 @@ export function Brand({
       <span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground shadow-sm">
         <Soup className="size-5" aria-hidden="true" />
       </span>
-      <span className={compact ? "hidden md:inline" : undefined}>
+      <span className={compact ? "hidden lg:inline" : undefined}>
         Digital Pantry
       </span>
     </span>

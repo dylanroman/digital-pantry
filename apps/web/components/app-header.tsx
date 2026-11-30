@@ -10,7 +10,7 @@ export function AppHeader({ name, email }: { name: string; email: string }) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/pantries"
-          className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="shrink-0 rounded-md whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           aria-label="Digital Pantry home"
         >
           <Brand compact />

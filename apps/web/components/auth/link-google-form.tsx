@@ -1,11 +1,11 @@
 "use client";
 
 import { Button } from "@repo/ui/button";
-import { Input } from "@repo/ui/input";
 import { Loader2 } from "lucide-react";
 import { useActionState } from "react";
 
 import { FormField } from "@/components/form-field";
+import { PasswordInput } from "@/components/password-input";
 import {
   cancelGoogleLink,
   linkGoogleWithPassword,
@@ -36,8 +36,7 @@ export function LinkGoogleForm({ email }: { email: string }) {
           label="Password"
           error={state.status === "error" ? state.message : undefined}
         >
-          <Input
-            type="password"
+          <PasswordInput
             name="password"
             autoComplete="current-password"
             autoFocus

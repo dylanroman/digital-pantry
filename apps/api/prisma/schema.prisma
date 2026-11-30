@@ -117,10 +117,11 @@ model Pantry {
   pantryName String @map("pantry_name")
   ownerId    String @map("owner_id") @db.Uuid
 
-  owner   User           @relation(fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
-  members PantryMember[]
-  invites PantryInvite[]
-  foods   PantryFood[]
+  owner     User           @relation(fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  members   PantryMember[]
+  invites   PantryInvite[]
+  foods     PantryFood[]
+  groceries GroceryItem[]
 
   @@index([ownerId])
   @@map("pantry")
@@ -188,6 +189,21 @@ model PantryFoodNote {
   @@map("pantry_food_note")
 }
 
+/// GroceryItem: a food on a pantry's grocery list. Foods taken out of the
+/// pantry are added, and taken off again when they're back in the pantry.
+model GroceryItem {
+  pantryId String  @map("pantry_id") @db.Uuid
+  foodId   String  @map("food_id") @db.Uuid
+  checked  Boolean @default(false) @map("checked")
+
+  pantry Pantry @relation(fields: [pantryId], references: [pantryId], onDelete: Cascade, onUpdate: Cascade)
+  food   Food   @relation(fields: [foodId], references: [foodId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([pantryId, foodId])
+  @@index([foodId])
+  @@map("grocery_item")
+}
+
 /// Food (supertype): every food, USDA or user-defined. No nullable columns:
 /// type-specific data lives in exactly one subtype table (UsdaFood or
 /// UserFood), and optional data (brand, serving size) in 1:0..1 tables.
@@ -212,6 +228,7 @@ model Food {
   pantries     PantryFood[]
   nutrients    FoodNutrient[]
   receiptLines ReceiptLineMatch[]
+  groceries    GroceryItem[]
 
   @@unique([foodId, sourceType])
   @@index([foodName])

@@ -4,6 +4,8 @@ import { CatalogModule } from "../catalog/catalog.module.js";
 
 import { PantryFoodsController } from "./foods/pantry-foods.controller.js";
 import { PantryFoodsService } from "./foods/pantry-foods.service.js";
+import { GroceriesController } from "./groceries/groceries.controller.js";
+import { GroceriesService } from "./groceries/groceries.service.js";
 import { InvitesController } from "./invites/invites.controller.js";
 import { InvitesService } from "./invites/invites.service.js";
 import { PantryInvitesController } from "./invites/pantry-invites.controller.js";
@@ -21,6 +23,7 @@ import { PantryAccessService } from "./pantry-access.service.js";
     PantryInvitesController,
     InvitesController,
     PantryFoodsController,
+    GroceriesController,
   ],
   providers: [
     PantryAccessService,
@@ -28,6 +31,7 @@ import { PantryAccessService } from "./pantry-access.service.js";
     PantryMembersService,
     InvitesService,
     PantryFoodsService,
+    GroceriesService,
   ],
 })
 export class PantriesModule {}

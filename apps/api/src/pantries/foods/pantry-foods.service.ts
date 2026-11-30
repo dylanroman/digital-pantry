@@ -22,6 +22,10 @@ import {
 import { Prisma } from "../../generated/prisma/client.js";
 import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import {
+  addToGroceryList,
+  takeOffGroceryList,
+} from "../groceries/groceries.service.js";
 import { PantryAccessService } from "../pantry-access.service.js";
 import { receiptLineKey } from "../../receipts/receipt-text.js";
 import {
@@ -59,7 +63,8 @@ function toPantryFoodDto(row: {
 
 /**
  * Pantry inventory. Every pantry member (owner included) can view, add,
- * update, consume, and remove foods. Non-members get 404.
+ * update, consume, and remove foods. Non-members get 404. A food taken out of
+ * the pantry goes on its grocery list; adding it back takes it off.
  */
 @Injectable()
 export class PantryFoodsService {
@@ -181,14 +186,18 @@ export class PantryFoodsService {
     if (!food) throw new NotFoundException("Food not found");
 
     try {
-      const row = await this.prisma.pantryFood.create({
-        data: {
-          pantryId,
-          foodId,
-          quantity: dto.quantity,
-          note: dto.notes ? { create: { note: dto.notes } } : undefined,
-        },
-        include: INCLUDE_FOOD,
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.pantryFood.create({
+          data: {
+            pantryId,
+            foodId,
+            quantity: dto.quantity,
+            note: dto.notes ? { create: { note: dto.notes } } : undefined,
+          },
+          include: INCLUDE_FOOD,
+        });
+        await takeOffGroceryList(tx, pantryId, [foodId]);
+        return created;
       });
       return toPantryFoodDto(row);
     } catch (error) {
@@ -273,6 +282,7 @@ export class PantryFoodsService {
             update: { quantity: { increment: amount } },
           });
         }
+        await takeOffGroceryList(tx, pantryId, foodIds);
         for (const [lineKey, foodId] of remembered) {
           await tx.receiptLineMatch.upsert({
             where: { userId_lineKey: { userId, lineKey } },
@@ -357,10 +367,13 @@ export class PantryFoodsService {
     foodId: string,
   ): Promise<void> {
     await this.access.requireMember(pantryId, userId);
-    const { count } = await this.prisma.pantryFood.deleteMany({
-      where: { pantryId, foodId },
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.pantryFood.deleteMany({
+        where: { pantryId, foodId },
+      });
+      if (count === 0) throw new NotFoundException(NOT_IN_PANTRY);
+      await addToGroceryList(tx, pantryId, foodId);
     });
-    if (count === 0) throw new NotFoundException(NOT_IN_PANTRY);
   }
 
   /**
@@ -404,6 +417,7 @@ export class PantryFoodsService {
         await tx.pantryFood.delete({
           where: { pantryId_foodId: { pantryId, foodId } },
         });
+        await addToGroceryList(tx, pantryId, foodId);
       }
 
       return {

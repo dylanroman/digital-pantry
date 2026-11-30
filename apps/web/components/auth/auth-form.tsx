@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FormField } from "@/components/form-field";
+import { PasswordInput } from "@/components/password-input";
 import { login, signup, type AuthFormState } from "@/lib/actions/auth";
 import { LOGIN_PATH, SIGNUP_PATH } from "@/lib/auth/routes";
 
@@ -92,9 +93,8 @@ export function AuthForm({
         hint={isSignup ? PASSWORD_HINT : undefined}
         error={errors?.password}
       >
-        <Input
+        <PasswordInput
           name="password"
-          type="password"
           autoComplete={isSignup ? "new-password" : "current-password"}
           maxLength={128}
           required
@@ -107,9 +107,9 @@ export function AuthForm({
           label="Confirm password"
           error={errors?.confirmPassword}
         >
-          <Input
+          <PasswordInput
             name="confirmPassword"
-            type="password"
+            label="confirm password"
             autoComplete="new-password"
             required
           />

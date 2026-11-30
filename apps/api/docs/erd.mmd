@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v9): source of truth for the database design.
+    %% Digital Pantry ERD (v10): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -27,6 +27,7 @@ erDiagram
     %% v9: Sign in with Google. The password moves to UserPassword (users who
     %%   sign up with Google have none); UserOAuthAccount links a Google
     %%   account (by Google's stable user id) to a user.
+    %% v10: GroceryItem, a pantry's grocery list: foods taken out of it.
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -79,6 +80,12 @@ erDiagram
         uuid pantry_id PK, FK "with food_id -> PantryFood"
         uuid food_id PK, FK
         string note "1-500 characters"
+    }
+
+    GroceryItem {
+        uuid pantry_id PK, FK
+        uuid food_id PK, FK
+        boolean checked "ticked off"
     }
 
     Food {
@@ -207,6 +214,8 @@ erDiagram
     Pantry ||--o{ PantryInvite : "has invites"
     Pantry ||--o{ PantryFood : "stocks"
     Food ||--o{ PantryFood : "stocked as"
+    Pantry ||--o{ GroceryItem : "needs"
+    Food ||--o{ GroceryItem : "listed as"
     Food ||--o| UsdaFood : "is a (USDA_BRANDED)"
     Food ||--o| UserFood : "is a (USER_DEFINED)"
     User ||--o{ UserFood : "creates (created_by)"

@@ -58,6 +58,7 @@ const TABLES = [
   "receipt_line_match",
   "fdc_product",
   "fdc_nutrient",
+  "grocery_item",
   "pantry_food_note",
   "pantry_food",
   "food_category",
