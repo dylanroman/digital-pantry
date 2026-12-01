@@ -34,8 +34,9 @@ Browser ──(HTML / Server Actions)──▶ Next.js server ──(fetch + Bea
 - **Backend-for-frontend.** Only the Next.js server talks to the API. Pages are Server Components that fetch data; mutations are [Server Actions](lib/actions). The API URL is a server-side setting (`API_URL`), so there's no CORS setup.
 - **Session.** Logging in stores the API's JWT in an **httpOnly, SameSite=Lax** cookie (`Secure` in production) that expires with the token, so browser JavaScript never sees the token.
   - [`proxy.ts`](proxy.ts) (Next 16's replacement for middleware) only checks whether the cookie exists, to redirect quickly.
-  - The API verifies the token on every call. A rejected token clears the cookie and sends you to log in again with a "session ended" notice.
-  - The API has no refresh tokens, so you log in again when the token expires (`JWT_EXPIRES_IN_SECONDS` in the API, 15 minutes by default).
+  - The API verifies the token and its session on every call, so logging out ends the session there too, and **Account → Log out everywhere** ends it on every device. A rejected token clears the cookie and sends you to log in again with a "session ended" notice.
+  - Sessions aren't renewed, so you log in again when the token expires (`JWT_EXPIRES_IN_SECONDS` in the API, 15 minutes by default).
+- **Rate limits.** The API limits logins per visitor, but only this server calls it, so [`lib/api/visitor.ts`](lib/api/visitor.ts) sends each visitor's IP with a secret both apps share (`WEB_API_SECRET`). Set it in production; without it, all visitors share one limit.
 - **Safe redirects.** `?next=` after login only accepts same-site relative paths, which blocks open redirects.
 - **Decimals.** Quantities stay exact decimal strings. The arithmetic in [`lib/decimal.ts`](lib/decimal.ts) uses integer thousandths, so 0.1 + 0.2 = 0.3.
 - **Errors.** API validation errors appear next to the matching form field, other API errors appear as toasts, and inaccessible pantries show the 404 page (the API returns 404 for them).
@@ -89,9 +90,10 @@ pnpm dev                           # API on :4000 and web on :3000
 
 Open <http://localhost:3000>, create an account, and add a pantry.
 
-| Variable  | Default                 | Description                                                          |
-| --------- | ----------------------- | -------------------------------------------------------------------- |
-| `API_URL` | `http://localhost:4000` | Base URL of the Digital Pantry API. Read only by the Next.js server. |
+| Variable         | Default                 | Description                                                                                      |
+| ---------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `API_URL`        | `http://localhost:4000` | Base URL of the Digital Pantry API. Read only by the Next.js server.                             |
+| `WEB_API_SECRET` | none                    | Shared with the API (same value there), so its rate limits count visitors. Set it in production. |
 
 **For the best results, load the local USDA copy** in the API: Branded, Foundation and SR Legacy (`pnpm --filter api db:load-usda <zips>`, see the API README). Foundation and SR Legacy add generic foods like "Bananas, raw", so produce, meat and eggs on receipts match too. They show a **Generic** / **USDA generic** badge and import with full nutrition without a USDA key. Search and receipt matching suggest **Foundation Foods first** whenever one matches, then SR Legacy, then branded products. Then USDA search, barcode lookup and receipt matching run against Postgres, with no USDA rate limits. Without it, search and barcode lookup use the live USDA API and need `FDC_API_KEY`, and receipts only match foods already in the database. `FDC_API_KEY` also gives imported foods their nutrition; with the copy but no key, foods are added without nutrients.
 
@@ -160,6 +162,7 @@ How it works:
 
 The suite has 34 tests covering:
 
+- logging out ends the session (a copied cookie stops working), logging out everywhere, and waiting after too many wrong passwords
 - sign-up, login, logout, and the redirect back to the page you wanted
 - Sign in with Google against [`e2e/mock-google-server.mjs`](e2e/mock-google-server.mjs), a fake Google that signs real RS256 ID tokens: signing up and back in, an existing account confirming its password to link, connecting (wrong email refused) and disconnecting on the Account page, a Google-only account adding a password, and cancelled or unverified sign-ins
 - API validation errors and expired sessions

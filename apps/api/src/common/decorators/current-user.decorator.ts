@@ -4,6 +4,7 @@ import type { Request } from "express";
 /** Identity attached to the request by JwtAuthGuard. */
 export interface AuthenticatedUser {
   userId: string;
+  sessionId: string;
 }
 
 export type AuthenticatedRequest = Request & { user?: AuthenticatedUser };

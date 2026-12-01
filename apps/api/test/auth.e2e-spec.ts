@@ -186,21 +186,28 @@ describe("Auth & users (e2e)", () => {
     it("rejects tokens signed with another secret, expired, or for the wrong audience", async () => {
       const user = await registerUser(ctx);
       const jwt = ctx.app.get(JwtService);
+      const { sessionId: sid } = await ctx.prisma.userSession.findFirstOrThrow({
+        where: { userId: user.userId },
+      });
+      const payload = { sub: user.userId, sid };
+      // Only what each case changes makes it fail.
+      const good = await jwt.signAsync(payload);
+      await ctx
+        .http()
+        .get("/auth/me")
+        .set("Authorization", `Bearer ${good}`)
+        .expect(200);
 
       const forged = await new JwtService({
         secret: "x".repeat(40),
-      }).signAsync(
-        { sub: user.userId },
-        { issuer: "digital-pantry-api", audience: "digital-pantry-clients" },
-      );
-      const expired = await jwt.signAsync(
-        { sub: user.userId },
-        { expiresIn: -10 },
-      );
-      const wrongAudience = await jwt.signAsync(
-        { sub: user.userId },
-        { audience: "other-app" },
-      );
+      }).signAsync(payload, {
+        issuer: "digital-pantry-api",
+        audience: "digital-pantry-clients",
+      });
+      const expired = await jwt.signAsync(payload, { expiresIn: -10 });
+      const wrongAudience = await jwt.signAsync(payload, {
+        audience: "other-app",
+      });
 
       for (const token of [forged, expired, wrongAudience]) {
         await ctx
@@ -215,6 +222,65 @@ describe("Auth & users (e2e)", () => {
       const user = await registerUser(ctx);
       await ctx.prisma.user.delete({ where: { userId: user.userId } });
       await ctx.http().get("/auth/me").set(user.auth).expect(401);
+    });
+  });
+
+  describe("sessions", () => {
+    const me = (auth: { Authorization: string }) =>
+      ctx.http().get("/auth/me").set(auth);
+    const login = async (email: string) => {
+      const res = await ctx
+        .http()
+        .post("/auth/login")
+        .send({ email, password: STRONG_PASSWORD })
+        .expect(200);
+      const { data } = res.body as { data: { accessToken: string } };
+      return { Authorization: `Bearer ${data.accessToken}` };
+    };
+
+    it("logging out ends that session only", async () => {
+      const user = await registerUser(ctx);
+      const other = await login(user.email);
+      await ctx.http().post("/auth/logout").set(user.auth).expect(204);
+      await me(user.auth).expect(401);
+      await ctx.http().post("/auth/logout").set(user.auth).expect(401);
+      await me(other).expect(200);
+      await ctx.http().post("/auth/logout").expect(401);
+    });
+
+    it("logging out everywhere ends all of the user's sessions", async () => {
+      const user = await registerUser(ctx);
+      const other = await login(user.email);
+      const someoneElse = await registerUser(ctx);
+      await ctx.http().post("/auth/logout-all").set(other).expect(204);
+      await me(user.auth).expect(401);
+      await me(other).expect(401);
+      await me(someoneElse.auth).expect(200);
+      await me(await login(user.email)).expect(200);
+    });
+
+    it("rejects an ended, expired or someone else's session", async () => {
+      const user = await registerUser(ctx);
+      const other = await registerUser(ctx);
+      const jwt = ctx.app.get(JwtService);
+      const { sessionId } = await ctx.prisma.userSession.findFirstOrThrow({
+        where: { userId: other.userId },
+      });
+      const stolen = await jwt.signAsync({ sub: user.userId, sid: sessionId });
+      await me({ Authorization: `Bearer ${stolen}` }).expect(401);
+      const old = await jwt.signAsync({ sub: user.userId });
+      await me({ Authorization: `Bearer ${old}` }).expect(401);
+
+      await ctx.prisma.userSession.updateMany({
+        where: { userId: user.userId },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      await me(user.auth).expect(401);
+      // The next login clears it away.
+      await login(user.email);
+      expect(
+        await ctx.prisma.userSession.count({ where: { userId: user.userId } }),
+      ).toBe(1);
     });
   });
 

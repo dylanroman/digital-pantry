@@ -27,6 +27,7 @@ import {
             config.get("AUTH_RATE_LIMIT_TTL_SECONDS", { infer: true }) * 1000,
           limit: config.get("AUTH_RATE_LIMIT_MAX", { infer: true }),
         },
+        webSecret: config.get("WEB_API_SECRET", { infer: true }),
         errorMessage: "Too many attempts, please try again later",
       }),
     },

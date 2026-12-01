@@ -2,11 +2,17 @@
 
 import { redirect } from "next/navigation";
 
+import type { ActionResult } from "../action-result";
 import { apiRequest } from "../api/client";
 import { isApiError } from "../api/errors";
 import type { AuthResponse } from "../api/types";
 import { LOGIN_PATH, safeNextPath } from "../auth/routes";
-import { clearSessionCookie, setSessionCookie } from "../auth/session";
+import {
+  clearSessionCookie,
+  getSessionToken,
+  setSessionCookie,
+} from "../auth/session";
+import { callApi, runAction } from "./run";
 
 export type AuthField =
   "email" | "password" | "confirmPassword" | "firstName" | "lastName";
@@ -125,7 +131,26 @@ export async function signup(
 }
 
 export async function logout(): Promise<void> {
-  // Tokens are stateless JWTs: logging out means forgetting the token.
+  const token = await getSessionToken();
+  if (token) {
+    try {
+      // Ends the session, so the token stops working even if it was copied.
+      await apiRequest("/auth/logout", { method: "POST", token });
+    } catch {
+      // Already ended, or the API is down: still forget the token here.
+    }
+  }
+  await clearSessionCookie();
+  redirect(LOGIN_PATH);
+}
+
+/** Ends every session of the user, on all devices. */
+export async function logoutEverywhere(): Promise<ActionResult> {
+  const result = await runAction(async () => {
+    await callApi("/auth/logout-all", { method: "POST" });
+    return undefined;
+  });
+  if (!result.ok) return result;
   await clearSessionCookie();
   redirect(LOGIN_PATH);
 }
@@ -133,7 +158,7 @@ export async function logout(): Promise<void> {
 function authErrorMessage(error: unknown): string {
   if (!isApiError(error)) return "Something went wrong. Please try again.";
   if (error.status === 401) return "Invalid email or password.";
-  if (error.status === 429)
+  if (error.status === 429 && error.code !== "TOO_MANY_FAILED_LOGINS")
     return "Too many attempts. Please wait a minute and try again.";
   if (error.code === "API_UNREACHABLE") return error.message;
   return error.message;

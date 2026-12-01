@@ -13,6 +13,9 @@ const MOCK_FDC_PORT = 4199;
 const MOCK_GOOGLE_PORT = 4198;
 const GOOGLE_CLIENT_ID = "e2e-google-client";
 const GOOGLE_CLIENT_SECRET = "e2e-google-secret";
+/** Lets the web app tell the API its visitors' IPs. */
+const WEB_API_SECRET = "web-e2e-api-secret-that-is-at-least-32-chars";
+
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 const DATABASE_URL =
@@ -64,6 +67,7 @@ export default defineConfig({
         AUTH_RATE_LIMIT_MAX: "1000",
         FDC_API_KEY: "e2e-fdc-key",
         FDC_API_BASE_URL: `http://localhost:${MOCK_FDC_PORT}/fdc/v1`,
+        WEB_API_SECRET,
         GOOGLE_CLIENT_ID,
         GOOGLE_JWKS_URL: `http://localhost:${MOCK_GOOGLE_PORT}/jwks`,
       },
@@ -75,6 +79,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         API_URL,
+        WEB_API_SECRET,
         GOOGLE_CLIENT_ID,
         GOOGLE_CLIENT_SECRET,
         GOOGLE_AUTH_URL: `http://localhost:${MOCK_GOOGLE_PORT}/authorize`,

@@ -92,6 +92,31 @@ model UserOAuthAccount {
   @@map("user_oauth_account")
 }
 
+/// UserSession: a login that hasn't been ended. Access tokens name their
+/// session, so deleting it (logging out) stops the token working.
+model UserSession {
+  sessionId String   @id @default(dbgenerated("gen_random_uuid()")) @map("session_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId])
+  @@map("user_session")
+}
+
+/// RateLimitWindow: requests counted against a limit until resets_at, shared
+/// by every API instance. window_key is a keyed hash of the route and client.
+model RateLimitWindow {
+  windowKey    String   @id @map("window_key")
+  requestCount Int      @map("request_count")
+  resetsAt     DateTime @map("resets_at") @db.Timestamptz(3)
+
+  @@index([resetsAt])
+  @@map("rate_limit_window")
+}
+
 /// User: profile data.
 model User {
   userId    String   @id @default(dbgenerated("gen_random_uuid()")) @map("user_id") @db.Uuid
@@ -107,6 +132,7 @@ model User {
   sentInvites     PantryInvite[]     @relation("PantryInviteInviter")
   createdFoods    UserFood[]
   receiptMatches  ReceiptLineMatch[]
+  sessions        UserSession[]
 
   @@map("user")
 }

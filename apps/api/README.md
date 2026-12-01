@@ -60,6 +60,8 @@ The ERD source is [`docs/erd.mmd`](docs/erd.mmd) (Mermaid). It is the source of 
 | `FoodBrand`          | `food_brand`           | PK **and** FK `food_id` → `food`, FK `brand_id` → `brand`                                                                                                                             | optional brand (1 : 0..1)                                                                              |
 | `PantryFoodNote`     | `pantry_food_note`     | PK **and** FK (`pantry_id`, `food_id`) → `pantry_food`, `note` (CHECK 1–500 characters)                                                                                               | optional note on a pantry item (1 : 0..1)                                                              |
 | `GroceryItem`        | `grocery_item`         | PK (`pantry_id`, `food_id`), FK → `pantry`, FK → `food`, `checked` (default `false`)                                                                                                  | a pantry's grocery list: foods taken out of it                                                         |
+| `UserSession`        | `user_session`         | PK `session_id`, FK `user_id` → `user`, `created_at`, `expires_at`                                                                                                                    | a login that hasn't been ended                                                                         |
+| `RateLimitWindow`    | `rate_limit_window`    | PK `window_key` (keyed hash), `request_count`, `resets_at`                                                                                                                            | requests counted against a limit; not related to other tables                                          |
 | `ServingSize`        | `serving_size`         | PK **and** FK `food_id` → `food`, `amount DECIMAL(10,3)` (CHECK > 0), FK `unit_id` → `unit`                                                                                           | optional serving size (1 : 0..1)                                                                       |
 | `FoodBarcode`        | `food_barcode`         | PK **and** FK `food_id` → `food`, `gtin` (CHECK: 14 digits, indexed)                                                                                                                  | optional barcode (1 : 0..1), set when a branded USDA food is imported                                  |
 | `FoodCategory`       | `food_category`        | PK **and** FK `food_id` → `food`, FK `category_id` → `category`                                                                                                                       | optional USDA category (1 : 0..1)                                                                      |
@@ -125,6 +127,7 @@ The schema is in **3NF, and in fact BCNF**: in every table, every determinant is
 | v8      | A food's barcode (`FoodBarcode`), for scanning packages out of a pantry                                                                       | `20261115120000_food_barcodes`                                     |
 | v9      | Sign in with Google: the password moves to `UserPassword` (1 : 0..1), linked Google accounts in `UserOAuthAccount`                            | `20261115150000_google_sign_in`                                    |
 | v10     | The grocery list (`GroceryItem`): foods taken out of a pantry                                                                                 | `20261130120000_grocery_list`                                      |
+| v11     | Login sessions (`UserSession`) and shared request counts (`RateLimitWindow`)                                                                  | `20261130190000_sessions_and_rate_limits`                          |
 
 Each migration copies existing data into the new structure before dropping old columns.
 
@@ -140,6 +143,7 @@ Each migration copies existing data into the new structure before dropping old c
 | `usda_food`, `user_food`, `food_brand`, `food_category`, `serving_size` `.food_id → food` | CASCADE       | A food's subtype and optional rows go with it                                                                                             |
 | `pantry_food_note → pantry_food`                                                          | CASCADE       | A note goes with its pantry item (removing the food, or deleting the pantry)                                                              |
 | `grocery_item → pantry`, `grocery_item → food`                                            | CASCADE       | The list goes with its pantry; a deleted custom food comes off the lists                                                                  |
+| `user_session → user`                                                                     | CASCADE       | Deleting a user ends their sessions                                                                                                       |
 | `food_category.category_id → category`                                                    | **RESTRICT**  | Categories in use can't be deleted                                                                                                        |
 | `user_food.created_by → user`                                                             | CASCADE       | A user's foods go with them (the trigger then deletes the `food`). If one is still in someone else's pantry, deleting the user is refused |
 | `food_brand.brand_id`, `serving_size.unit_id`, `nutrient.unit_id`                         | **RESTRICT**  | Catalog rows in use can't be deleted                                                                                                      |
@@ -201,7 +205,7 @@ The ERD leaves some details open. These are the choices made:
 | Auth tokens      | `@nestjs/jwt` (HS256 JWT access tokens)                           |
 | Validation       | `class-validator` + `class-transformer`, global `ValidationPipe`  |
 | API docs         | `@nestjs/swagger` (OpenAPI 3)                                     |
-| Rate limiting    | `RateLimitGuard` (`src/common/rate-limit`, in memory)             |
+| Rate limiting    | `RateLimitGuard` (`src/common/rate-limit`, in PostgreSQL)         |
 | Security headers | `helmet`                                                          |
 | Logging          | `nestjs-pino` (structured JSON, pretty in development)            |
 | Tests            | Jest 30 + ts-jest, Supertest                                      |
@@ -290,6 +294,7 @@ All variables are checked when the app starts (`src/config/env.validation.ts`). 
 | `AUTH_RATE_LIMIT_TTL_SECONDS` | no       | `60`                                              | Rate-limit window for `POST /auth/register` and `POST /auth/login`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `AUTH_RATE_LIMIT_MAX`         | no       | `10`                                              | Max requests per client IP, per route, per window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `TRUST_PROXY`                 | no       | `false`                                           | Set `true` behind a reverse proxy so the client IP comes from `X-Forwarded-For`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `WEB_API_SECRET`              | no       | none                                              | Shared with the web app (32+ characters). Requests with it may say which visitor they're for, so rate limits count visitors instead of the web server. Set it in production.                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `FDC_API_KEY`                 | no       | —                                                 | [api.data.gov key](https://fdc.nal.usda.gov/api-key-signup) for USDA FoodData Central. Imports a branded food's full nutrition the first time it's added by `fdcId`, and powers USDA search when the local copy isn't loaded. Foundation / SR Legacy foods in the local copy never need it. Without it: with the local copy loaded, search and barcodes still work and foods are imported from the copy **without nutrients**; without the copy, search returns `503 USDA_IMPORT_DISABLED` and only foods already in the database can be added. `DEMO_KEY` works for light testing. |
 | `FDC_API_BASE_URL`            | no       | `https://api.nal.usda.gov/fdc/v1`                 | FoodData Central API base URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `FDC_TIMEOUT_MS`              | no       | `20000`                                           | Timeout for one FDC request (1000–60000). Uncached FDC lookups can take over 10 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -375,6 +380,7 @@ Migrations in [`prisma/migrations`](prisma/migrations):
 9. `20261115120000_food_barcodes`: ERD v8. Creates `food_barcode` (CHECK: 14 digits) and backfills it for already-imported USDA foods whose product is in the local copy.
 10. `20261115150000_google_sign_in`: ERD v9. Creates `user_password`, copies every `user_auth.password_hash` into it, then drops that column; creates the `auth_provider` enum and `user_oauth_account`, with CHECKs.
 11. `20261130120000_grocery_list`: ERD v10. Creates `grocery_item` (empty; foods removed before it aren't listed).
+12. `20261130190000_sessions_and_rate_limits`: ERD v11. Creates `user_session` and `rate_limit_window` (both empty, so everyone logs in again after the deployment).
 
 ---
 
@@ -476,10 +482,10 @@ pnpm turbo run dev --filter=api
 
 ### Tokens
 
-- JWT signed with **HS256** using `JWT_SECRET`. The claims are `sub` (user id), `iat`, `exp`, `iss` and `aud`. The server checks `iss`, `aud`, `exp`, the signature and the algorithm on every request.
+- JWT signed with **HS256** using `JWT_SECRET`. The claims are `sub` (user id), `sid` (session id), `iat`, `exp`, `iss` and `aud`. The server checks `iss`, `aud`, `exp`, the signature and the algorithm on every request.
 - A **global guard** protects every route except those marked `@Public()`: `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `POST /auth/google/link-with-password` and `GET /health`.
-- The guard also confirms the user still exists, so tokens of deleted users stop working immediately.
-- **No refresh tokens.** The ERD has no table for them, and stateless refresh tokens can't be revoked. Access tokens are short-lived and stateless instead. Logging out means the client drops the token; the server keeps no session to end. To force all tokens to expire, rotate `JWT_SECRET`.
+- **Sessions.** Every login creates a `user_session` row, and the guard checks on each request that the token's session still exists, so logging out (`POST /auth/logout`), logging out everywhere (`POST /auth/logout-all`) and deleting a user stop tokens immediately. A user's expired sessions are deleted at their next login. Tokens issued before sessions existed are rejected.
+- **No refresh tokens.** A session lasts as long as its token (`JWT_EXPIRES_IN_SECONDS`); then the user logs in again. To end every session of every user, rotate `JWT_SECRET`.
 - Clients should keep tokens in memory or secure storage. The API never puts tokens in cookies or URLs, and they never appear in logs.
 
 ### Passwords
@@ -488,6 +494,7 @@ pnpm turbo run dev --filter=api
 - If the hashing parameters are raised later, older hashes are rehashed on the user's next successful login.
 - Password rules: **12–128 characters**, with at least one uppercase letter, one lowercase letter, one number and one symbol.
 - Login failures always return the same `401 Invalid email or password`. For unknown emails, and for accounts without a password (Google-only), a dummy hash is still checked, so response time doesn't reveal which emails are registered or how they sign in.
+- **20 wrong passwords for one email** in 15 minutes, from any IPs, make that email wait (`429 TOO_MANY_FAILED_LOGINS`), even for the right password. It's the same for emails without an account, further attempts don't extend it, a successful login resets it, and Google sign-in isn't affected.
 - Passwords live in `user_password` (1 : 0..1). Accounts created with Google have none until they add one with `POST /auth/password`.
 - `password_hash` and secrets never appear in any response or log.
 
@@ -514,7 +521,9 @@ Emails are trimmed, Unicode NFKC-normalized and lowercased before storage and lo
 
 ### Rate limiting
 
-`POST /auth/register`, `POST /auth/login`, `POST /auth/google` and `POST /auth/google/link-with-password` allow `AUTH_RATE_LIMIT_MAX` requests (default 10) per client IP, per route, every `AUTH_RATE_LIMIT_TTL_SECONDS` (default 60 s). Going over returns `429` with a `Retry-After` header. Responses also include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. `GET /usda/foods` and `GET /usda/foods/barcode/:code` share a limit of 30 requests per minute per client IP, and `POST /receipts/match` allows 20 per minute.
+`POST /auth/register`, `POST /auth/login`, `POST /auth/google` and `POST /auth/google/link-with-password` allow `AUTH_RATE_LIMIT_MAX` requests (default 10) per client IP, per route, every `AUTH_RATE_LIMIT_TTL_SECONDS` (default 60 s). Going over returns `429` with a `Retry-After` header. Counts are kept in the database (`rate_limit_window`), so every instance shares them, under keyed hashes rather than IPs or emails. IPv6 clients count by their /64. Responses also include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. `GET /usda/foods` and `GET /usda/foods/barcode/:code` share a limit of 30 requests per minute per client IP, and `POST /receipts/match` allows 20 per minute.
+
+**Client IP.** The web server calls this API for its visitors, so it sends their IP in `X-Client-IP`, with `X-Web-Api-Secret` to prove who it is (`WEB_API_SECRET`, the same in both apps). Without the right secret the header is ignored, and the caller's own IP counts (from `X-Forwarded-For` with `TRUST_PROXY=true`).
 
 ### Authorization rules
 
@@ -596,6 +605,8 @@ Many list endpoints also take `sortOrder` (`asc` default, or `desc`), `sortBy` a
 | GET    | [`/health`](#get-health)                                                                | Public | Anyone                                   |
 | POST   | [`/auth/register`](#post-authregister)                                                  | Public | Anyone (rate limited)                    |
 | POST   | [`/auth/login`](#post-authlogin)                                                        | Public | Anyone (rate limited)                    |
+| POST   | [`/auth/logout`](#post-authlogout-and-post-authlogout-all)                              | Bearer | Any user (this session)                  |
+| POST   | [`/auth/logout-all`](#post-authlogout-and-post-authlogout-all)                          | Bearer | Any user (all own sessions)              |
 | GET    | [`/auth/me`](#get-authme)                                                               | Bearer | Any user                                 |
 | POST   | [`/auth/google`](#post-authgoogle)                                                      | Public | Anyone (rate limited)                    |
 | POST   | [`/auth/google/link-with-password`](#post-authgooglelink-with-password)                 | Public | Anyone (rate limited)                    |
@@ -771,6 +782,16 @@ curl -X POST $API/auth/login \
 | 400    | `VALIDATION_ERROR`  | Missing or malformed fields                             |
 | 401    | `UNAUTHORIZED`      | `Invalid email or password` (same for an unknown email) |
 | 429    | `TOO_MANY_REQUESTS` | Rate limit exceeded                                     |
+
+#### `POST /auth/logout` and `POST /auth/logout-all`
+
+`logout` ends the session of the token it's called with; `logout-all` ends every session of the user, including that one. Their tokens stop working at once. No body.
+
+**204 No Content**
+
+| Status | Code           | When                                            |
+| ------ | -------------- | ----------------------------------------------- |
+| 401    | `UNAUTHORIZED` | Missing/invalid token, or its session has ended |
 
 #### `GET /auth/me`
 
@@ -2715,7 +2736,7 @@ Every endpoint is documented with its success response, error responses and requ
 3. **Run:** `NODE_ENV=production node apps/api/dist/main.js`. The process handles `SIGTERM` gracefully and closes the database pool.
 4. **Required settings:** set `NODE_ENV=production`, `DATABASE_URL`, and a unique random `JWT_SECRET` of 32+ characters (the placeholder is rejected). Set `CORS_ORIGINS` to your real frontend origins.
 5. **Behind a load balancer or proxy:** set `TRUST_PROXY=true` so rate limiting and logs see the real client IP. Terminate TLS at the proxy. Helmet always sends `Strict-Transport-Security`, and in production its CSP also adds `upgrade-insecure-requests`.
-6. **Rate-limit storage is in memory, per instance.** With more than one API instance, either back `RateLimitStore` with a shared store (e.g. Redis), or also rate-limit at the gateway. (`@nestjs/throttler` was replaced because it is CommonJS and `require()`s NestJS 12's ES modules, which Vercel's function loader refuses.)
+6. **Rate limits** are stored in the database, so any number of instances share them. Set the same `WEB_API_SECRET` here and in the web app. (`@nestjs/throttler` was replaced because it is CommonJS and `require()`s NestJS 12's ES modules, which Vercel's function loader refuses.)
 7. **Swagger:** consider `SWAGGER_ENABLED=false` on public deployments.
 8. **Health checks:** point liveness/readiness probes at `GET /health`. It returns `503` when the database is unreachable.
 9. **Secret rotation:** changing `JWT_SECRET` invalidates every issued token immediately, so all users must log in again.

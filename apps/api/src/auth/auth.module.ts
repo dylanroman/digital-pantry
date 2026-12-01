@@ -11,7 +11,9 @@ import { GoogleAuthController } from "./google/google-auth.controller.js";
 import { GoogleAuthService } from "./google/google-auth.service.js";
 import { GoogleIdTokenVerifier } from "./google/google-id-token.verifier.js";
 import { JwtAuthGuard } from "./jwt-auth.guard.js";
+import { LoginAttemptsService } from "./login-attempts.service.js";
 import { PasswordService } from "./password.service.js";
+import { SessionsService } from "./sessions.service.js";
 
 @Module({
   imports: [
@@ -40,6 +42,8 @@ import { PasswordService } from "./password.service.js";
     GoogleAuthService,
     GoogleIdTokenVerifier,
     PasswordService,
+    LoginAttemptsService,
+    SessionsService,
     JwtAuthGuard,
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
   ],

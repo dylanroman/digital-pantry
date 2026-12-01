@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v10): source of truth for the database design.
+    %% Digital Pantry ERD (v11): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -28,6 +28,8 @@ erDiagram
     %%   sign up with Google have none); UserOAuthAccount links a Google
     %%   account (by Google's stable user id) to a user.
     %% v10: GroceryItem, a pantry's grocery list: foods taken out of it.
+    %% v11: UserSession, logins that can be ended, and RateLimitWindow, request
+    %%   counts shared by every API instance (not related to other entities).
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -43,6 +45,19 @@ erDiagram
         string provider_subject PK "Google's user id (sub)"
         uuid user_id FK "unique with provider"
         timestamp linked_at
+    }
+
+    UserSession {
+        uuid session_id PK
+        uuid user_id FK
+        timestamp created_at
+        timestamp expires_at
+    }
+
+    RateLimitWindow {
+        string window_key PK "keyed hash"
+        int request_count
+        timestamp resets_at
     }
 
     User {
@@ -206,6 +221,7 @@ erDiagram
     User ||--|| UserAuth : "authenticates with"
     UserAuth ||--o| UserPassword : "has password (optional)"
     User ||--o{ UserOAuthAccount : "signs in with (Google)"
+    User ||--o{ UserSession : "is logged in with"
     User ||--o{ Pantry : "owns (owner_id)"
     User ||--o{ PantryMember : "is member"
     Pantry ||--o{ PantryMember : "has members"

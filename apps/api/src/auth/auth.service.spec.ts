@@ -10,8 +10,11 @@ import type { EnvironmentVariables } from "../config/env.validation.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AuthService } from "./auth.service.js";
+import { LoginAttemptsService } from "./login-attempts.service.js";
+import { SessionsService } from "./sessions.service.js";
 
 const USER_ID = "8f14e45f-ceea-4e7a-9c1b-6c5d2a1b3c4d";
+const SESSION_ID = "5f0c8a52-3c1d-4a55-9a59-0f6d7d2a9b10";
 const CREATED_AT = new Date("2026-10-25T12:00:00.000Z");
 
 function setup() {
@@ -32,16 +35,23 @@ function setup() {
     needsRehash: jest.fn().mockReturnValue(false),
     verifyAgainstDummy: jest.fn().mockResolvedValue(undefined),
   };
+  const attempts = {
+    begin: jest.fn().mockResolvedValue(undefined),
+    succeeded: jest.fn().mockResolvedValue(undefined),
+  };
+  const sessions = { create: jest.fn().mockResolvedValue(SESSION_ID) };
   const jwt = { signAsync: jest.fn().mockResolvedValue("signed.jwt.token") };
   const config = { get: jest.fn().mockReturnValue(900) };
 
   const service = new AuthService(
     prisma as unknown as PrismaService,
     passwords,
+    attempts as unknown as LoginAttemptsService,
+    sessions as unknown as SessionsService,
     jwt as unknown as JwtService,
     config as unknown as ConfigService<EnvironmentVariables, true>,
   );
-  return { service, prisma, tx, passwords, jwt };
+  return { service, prisma, tx, passwords, attempts, sessions, jwt };
 }
 
 const registerDto = {
@@ -58,7 +68,7 @@ describe("AuthService", () => {
 
   describe("register", () => {
     it("creates User, UserAuth and the password with the same UUID inside one transaction", async () => {
-      const { service, prisma, tx, passwords, jwt } = setup();
+      const { service, prisma, tx, passwords, sessions, jwt } = setup();
       prisma.userAuth.findUnique.mockResolvedValue(null);
       tx.user.create.mockImplementation(({ data }) =>
         Promise.resolve({ ...data, createdAt: CREATED_AT }),
@@ -76,7 +86,11 @@ describe("AuthService", () => {
         },
       });
       expect(passwords.hash).toHaveBeenCalledWith("Correct-Horse-42");
-      expect(jwt.signAsync).toHaveBeenCalledWith({ sub: userId });
+      expect(sessions.create).toHaveBeenCalledWith(userId, 900);
+      expect(jwt.signAsync).toHaveBeenCalledWith({
+        sub: userId,
+        sid: SESSION_ID,
+      });
       expect(result).toEqual({
         accessToken: "signed.jwt.token",
         tokenType: "Bearer",
@@ -150,12 +164,24 @@ describe("AuthService", () => {
     });
 
     it("rejects a wrong password with 401", async () => {
-      const { service, prisma, passwords } = setup();
+      const { service, prisma, passwords, attempts } = setup();
       prisma.userAuth.findUnique.mockResolvedValue(authRow);
       passwords.verify.mockResolvedValue(false);
       await expect(
         service.login({ email: "ada@example.com", password: "nope" }),
       ).rejects.toThrow(new UnauthorizedException("Invalid email or password"));
+      expect(attempts.begin).toHaveBeenCalledWith("ada@example.com");
+      expect(attempts.succeeded).not.toHaveBeenCalled();
+    });
+
+    it("doesn't check the password after too many failures", async () => {
+      const { service, prisma, passwords, attempts } = setup();
+      prisma.userAuth.findUnique.mockResolvedValue(authRow);
+      attempts.begin.mockRejectedValue(new Error("too many"));
+      await expect(
+        service.login({ email: "ada@example.com", password: "x" }),
+      ).rejects.toThrow("too many");
+      expect(passwords.verify).not.toHaveBeenCalled();
     });
 
     it("rejects an unknown email with the same 401 after a dummy hash check", async () => {

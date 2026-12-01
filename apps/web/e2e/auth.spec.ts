@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { createUser, PASSWORD } from "./fixtures";
+import { API_URL } from "../playwright.config";
+import { createUser, PASSWORD, signIn } from "./fixtures";
 
 test("sign up, log out, and log back in", async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.com`;
@@ -120,4 +121,61 @@ test("show and hide the password when signing up and logging in", async ({
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByText(/invalid|incorrect/i)).toBeVisible();
   await expect(password).toHaveAttribute("type", "password");
+});
+
+test("logging out ends the session, not just the cookie", async ({ page }) => {
+  const user = await createUser();
+  await signIn(page, user);
+  await page.goto("/pantries");
+  await page.getByRole("button", { name: /log out/i }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  // A copy of the cookie no longer works.
+  await signIn(page, user);
+  await page.goto("/pantries");
+  await expect(page).toHaveURL(/\/login\?expired=1$/);
+});
+
+test("log out everywhere", async ({ page, browser }) => {
+  const user = await createUser();
+  await signIn(page, user);
+  const otherDevice = await (await browser.newContext()).newPage();
+  await otherDevice.goto("/login");
+  await otherDevice.getByLabel("Email").fill(user.email);
+  await otherDevice.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await otherDevice.getByRole("button", { name: "Log in" }).click();
+  await expect(otherDevice).toHaveURL(/\/pantries$/);
+
+  await page.goto("/account");
+  const button = page.getByRole("button", { name: "Log out everywhere" });
+  await button.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await button.click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Log out everywhere" })
+    .click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await otherDevice.reload();
+  await expect(otherDevice).toHaveURL(/\/login\?expired=1$/);
+  await otherDevice.context().close();
+});
+
+test("too many wrong passwords for one email", async ({ page }) => {
+  const user = await createUser();
+  for (let i = 0; i < 20; i++) {
+    await fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: user.email, password: "Wrong-1" }),
+    });
+  }
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(
+    page.getByText(/Too many failed logins for this email. Try again in 15/),
+  ).toBeVisible();
 });

@@ -45,7 +45,11 @@ export async function linkGoogleWithPassword(
     if (isApiError(error) && error.status === 401) {
       return { status: "error", message: "That password isn't right." };
     }
-    if (isApiError(error) && error.status === 429) {
+    if (
+      isApiError(error) &&
+      error.status === 429 &&
+      error.code !== "TOO_MANY_FAILED_LOGINS"
+    ) {
       return {
         status: "error",
         message: "Too many attempts. Please wait a minute and try again.",

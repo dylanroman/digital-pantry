@@ -8,6 +8,7 @@ import {
 import type { Metadata } from "next";
 
 import { InstallApp } from "@/components/account/install-app";
+import { LogoutEverywhere } from "@/components/account/logout-everywhere";
 import { ProfileForm } from "@/components/account/profile-form";
 import { SignInMethods } from "@/components/account/sign-in-methods";
 import { GoogleNotice } from "@/components/auth/google-notice";
@@ -83,6 +84,18 @@ export default async function AccountPage({
               methods={methods}
               googleEnabled={methods.googleAvailable && isGoogleSignInEnabled()}
             />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-xl">Devices</CardTitle>
+            <CardDescription>
+              Lost a device, or logged in on one that isn&apos;t yours? Log out
+              on all of them.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LogoutEverywhere />
           </CardContent>
         </Card>
         <Card>

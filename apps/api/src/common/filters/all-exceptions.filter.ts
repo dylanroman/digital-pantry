@@ -12,6 +12,7 @@ import type { Request, Response } from "express";
 
 import { Prisma } from "../../generated/prisma/client.js";
 import { ErrorDetailDto, ErrorResponseDto } from "../dto/error-response.dto.js";
+import { RateLimitExceededException } from "../rate-limit/rate-limit.js";
 
 interface NormalizedError {
   statusCode: number;
@@ -95,6 +96,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     if (response.headersSent) return;
+    if (
+      exception instanceof RateLimitExceededException &&
+      exception.retryAfter !== undefined
+    ) {
+      response.setHeader("Retry-After", exception.retryAfter);
+    }
 
     const body: ErrorResponseDto = {
       success: false,

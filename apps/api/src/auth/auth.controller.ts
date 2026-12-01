@@ -7,7 +7,12 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
 
 import { RateLimitGuard } from "../common/rate-limit/rate-limit.js";
 import type { AuthenticatedUser } from "../common/decorators/current-user.decorator.js";
@@ -24,6 +29,7 @@ import { AuthResponseDto } from "./dto/auth-response.dto.js";
 import { LoginDto, RegisterDto, SetPasswordDto } from "./dto/auth.dto.js";
 import { SignInMethodsDto } from "./dto/sign-in-methods.dto.js";
 import { GoogleAuthService } from "./google/google-auth.service.js";
+import { SessionsService } from "./sessions.service.js";
 
 @ApiTags("Auth")
 @Controller("auth")
@@ -32,6 +38,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly users: UsersService,
     private readonly google: GoogleAuthService,
+    private readonly sessions: SessionsService,
   ) {}
 
   @Public()
@@ -62,6 +69,28 @@ export class AuthController {
   )
   login(@Body() dto: LoginDto): Promise<AuthResponseDto> {
     return this.auth.login(dto);
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "End this session: its token stops working" })
+  @ApiNoContentResponse({ description: "Logged out" })
+  @ApiErrorResponses(HttpStatus.UNAUTHORIZED)
+  logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.sessions.end(user.sessionId);
+  }
+
+  @Post("logout-all")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "End all of the user's sessions, on every device (this one too)",
+  })
+  @ApiNoContentResponse({ description: "Logged out everywhere" })
+  @ApiErrorResponses(HttpStatus.UNAUTHORIZED)
+  logoutAll(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.sessions.endAll(user.userId);
   }
 
   @Get("sign-in-methods")

@@ -20,7 +20,9 @@ import {
 import { AuthResponseDto } from "./dto/auth-response.dto.js";
 import { LoginDto, RegisterDto } from "./dto/auth.dto.js";
 import { AccessTokenPayload } from "./jwt-payload.js";
+import { LoginAttemptsService } from "./login-attempts.service.js";
 import { PasswordService } from "./password.service.js";
+import { SessionsService } from "./sessions.service.js";
 
 const INVALID_CREDENTIALS = "Invalid email or password";
 const EMAIL_TAKEN = "An account with this email already exists";
@@ -32,6 +34,8 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
+    private readonly attempts: LoginAttemptsService,
+    private readonly sessions: SessionsService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
@@ -83,7 +87,8 @@ export class AuthService {
   /**
    * Checks an email + password. Accounts without a password (signed up with
    * Google) fail the same way as wrong passwords, after the same work, so
-   * responses don't reveal which accounts exist or how they sign in.
+   * responses don't reveal which accounts exist or how they sign in. Too many
+   * wrong passwords for one email make it wait (see LoginAttemptsService).
    */
   async verifyPassword(
     email: string,
@@ -94,6 +99,7 @@ export class AuthService {
     lastName: string;
     createdAt: Date;
   }> {
+    await this.attempts.begin(email);
     const auth = await this.prisma.userAuth.findUnique({
       where: { email },
       include: { user: true, password: true },
@@ -107,6 +113,7 @@ export class AuthService {
     const { passwordHash } = auth.password;
     const valid = await this.passwords.verify(passwordHash, password);
     if (!valid) throw new UnauthorizedException(INVALID_CREDENTIALS);
+    await this.attempts.succeeded(email);
 
     if (this.passwords.needsRehash(passwordHash)) {
       await this.prisma.userPassword.update({
@@ -135,14 +142,16 @@ export class AuthService {
     }
   }
 
+  /** Starts a session and returns its access token. */
   async issueToken(user: UserProfileDto): Promise<AuthResponseDto> {
-    const payload: AccessTokenPayload = { sub: user.userId };
-    const accessToken = await this.jwt.signAsync(payload);
-    return {
-      accessToken,
-      tokenType: "Bearer",
-      expiresIn: this.config.get("JWT_EXPIRES_IN_SECONDS", { infer: true }),
-      user,
+    const expiresIn = this.config.get("JWT_EXPIRES_IN_SECONDS", {
+      infer: true,
+    });
+    const payload: AccessTokenPayload = {
+      sub: user.userId,
+      sid: await this.sessions.create(user.userId, expiresIn),
     };
+    const accessToken = await this.jwt.signAsync(payload);
+    return { accessToken, tokenType: "Bearer", expiresIn, user };
   }
 }

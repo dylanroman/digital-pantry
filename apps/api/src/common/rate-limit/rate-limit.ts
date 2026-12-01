@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 import {
   type CanActivate,
   type ExecutionContext,
@@ -5,10 +7,16 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   SetMetadata,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
+
+import type { EnvironmentVariables } from "../../config/env.validation.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { clientIp } from "./client-ip.js";
 
 /** At most `limit` requests per client per `ttl` milliseconds. */
 export interface RateLimitRule {
@@ -20,6 +28,8 @@ export interface RateLimitOptions {
   /** For routes with RateLimitGuard but no @RateLimit(). */
   default: RateLimitRule;
   errorMessage?: string;
+  /** WEB_API_SECRET: whose visitor IPs to believe (see clientIp). */
+  webSecret?: string;
 }
 
 /** Provider token for RateLimitOptions (tests override it). */
@@ -27,50 +37,85 @@ export const RATE_LIMIT_OPTIONS = Symbol("RATE_LIMIT_OPTIONS");
 
 const RULE_KEY = "rateLimitRule";
 const DEFAULT_MESSAGE = "Too many requests, please try again later";
-/** Expired windows are swept once the store holds this many clients. */
-const SWEEP_AT = 10_000;
+/** About one request in this many also deletes the expired windows. */
+const SWEEP_EVERY = 200;
 
 /** A different limit for this route than the default. */
 export const RateLimit = (rule: RateLimitRule) => SetMetadata(RULE_KEY, rule);
 
 export class RateLimitExceededException extends HttpException {
-  constructor(message = DEFAULT_MESSAGE) {
-    super(message, HttpStatus.TOO_MANY_REQUESTS);
+  /** `retryAfter` (seconds) is sent as the Retry-After header. */
+  constructor(
+    message = DEFAULT_MESSAGE,
+    readonly retryAfter?: number,
+    code = "TOO_MANY_REQUESTS",
+  ) {
+    super({ code, message }, HttpStatus.TOO_MANY_REQUESTS);
   }
 }
 
 /**
- * Request counts per client and route, in fixed windows. In memory, so
- * each API instance (each serverless instance on Vercel) counts separately.
+ * Request counts in fixed windows, in the database so every API instance
+ * shares them. Keys are stored as keyed hashes: they hold IPs and emails.
  */
 @Injectable()
 export class RateLimitStore {
-  private readonly windows = new Map<
-    string,
-    { count: number; resetAt: number }
-  >();
+  private readonly logger = new Logger(RateLimitStore.name);
 
-  /** Counts a request; returns the window's count and when it resets. */
-  hit(key: string, ttl: number, now = Date.now()) {
-    if (this.windows.size >= SWEEP_AT) this.sweep(now);
-    let window = this.windows.get(key);
-    if (!window || window.resetAt <= now) {
-      window = { count: 0, resetAt: now + ttl };
-      this.windows.set(key, window);
-    }
-    window.count++;
-    return { count: window.count, resetAt: window.resetAt };
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<EnvironmentVariables, true>,
+  ) {}
+
+  /** Counts a request; returns the window's count and the seconds left. */
+  async hit(
+    key: string,
+    ttl: number,
+  ): Promise<{ count: number; secondsLeft: number }> {
+    // One statement, so concurrent requests can't share a count.
+    const [row] = await this.prisma.$queryRaw<
+      { count: number; secondsLeft: number }[]
+    >`
+      INSERT INTO rate_limit_window AS w (window_key, request_count, resets_at)
+      VALUES (${this.hash(key)}, 1, now() + ${ttl}::int * interval '1 millisecond')
+      ON CONFLICT (window_key) DO UPDATE SET
+        request_count = CASE WHEN w.resets_at <= now() THEN 1
+                             ELSE w.request_count + 1 END,
+        resets_at = CASE WHEN w.resets_at <= now() THEN excluded.resets_at
+                         ELSE w.resets_at END
+      RETURNING request_count AS "count",
+        GREATEST(1, CEIL(EXTRACT(EPOCH FROM resets_at - now())))::int
+          AS "secondsLeft"`;
+    if (!row) throw new Error("rate_limit_window returned no row");
+    if (Math.random() < 1 / SWEEP_EVERY) await this.sweep();
+    return row;
   }
 
-  private sweep(now: number): void {
-    for (const [key, window] of this.windows) {
-      if (window.resetAt <= now) this.windows.delete(key);
+  async clear(key: string): Promise<void> {
+    await this.prisma.rateLimitWindow.deleteMany({
+      where: { windowKey: this.hash(key) },
+    });
+  }
+
+  private async sweep(): Promise<void> {
+    try {
+      await this.prisma.rateLimitWindow.deleteMany({
+        where: { resetsAt: { lt: new Date() } },
+      });
+    } catch (error) {
+      this.logger.warn({ err: error }, "Couldn't delete expired rate limits");
     }
+  }
+
+  private hash(key: string): string {
+    return createHmac("sha256", this.config.get("JWT_SECRET", { infer: true }))
+      .update(`rate-limit|${key}`)
+      .digest("base64url");
   }
 }
 
 /**
- * Limits a route per client IP (see TRUST_PROXY). Sets X-RateLimit-Limit,
+ * Limits a route per client IP (see clientIp). Sets X-RateLimit-Limit,
  * -Remaining and -Reset, and Retry-After when the limit is reached.
  * Replaces @nestjs/throttler, which is CommonJS and require()s NestJS 12's
  * ES modules, something Vercel's function loader refuses.
@@ -83,7 +128,7 @@ export class RateLimitGuard implements CanActivate {
     @Inject(RATE_LIMIT_OPTIONS) private readonly options: RateLimitOptions,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const handler = context.getHandler();
     const controller = context.getClass();
     const rule =
@@ -93,20 +138,21 @@ export class RateLimitGuard implements CanActivate {
       ]) ?? this.options.default;
 
     const http = context.switchToHttp();
-    const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
-    const client = req.ip ?? req.socket.remoteAddress ?? "unknown";
-    const key = `${controller.name}.${handler.name}|${client}`;
+    const client = clientIp(http.getRequest<Request>(), this.options.webSecret);
 
-    const now = Date.now();
-    const { count, resetAt } = this.store.hit(key, rule.ttl, now);
-    const secondsLeft = Math.max(1, Math.ceil((resetAt - now) / 1000));
+    const { count, secondsLeft } = await this.store.hit(
+      `${controller.name}.${handler.name}|${client}`,
+      rule.ttl,
+    );
     res.setHeader("X-RateLimit-Limit", rule.limit);
     res.setHeader("X-RateLimit-Remaining", Math.max(0, rule.limit - count));
     res.setHeader("X-RateLimit-Reset", secondsLeft);
     if (count > rule.limit) {
-      res.setHeader("Retry-After", secondsLeft);
-      throw new RateLimitExceededException(this.options.errorMessage);
+      throw new RateLimitExceededException(
+        this.options.errorMessage,
+        secondsLeft,
+      );
     }
     return true;
   }

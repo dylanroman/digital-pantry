@@ -105,6 +105,19 @@ export class EnvironmentVariables {
   TRUST_PROXY = false;
 
   /**
+   * Shared with the web app (the same value there). Requests that carry it
+   * are from the web server, whose visitor's IP is used for rate limits.
+   * Optional: without it, all web visitors share the web server's limits.
+   */
+  @Transform(({ value }: { value: unknown }) =>
+    value === "" ? undefined : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MinLength(32, { message: "WEB_API_SECRET must be at least 32 characters" })
+  WEB_API_SECRET?: string;
+
+  /**
    * api.data.gov key for USDA FoodData Central. Optional: without it, adding a
    * food by fdcId only works for USDA foods already in the database.
    */

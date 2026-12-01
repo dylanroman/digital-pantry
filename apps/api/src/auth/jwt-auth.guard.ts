@@ -10,20 +10,20 @@ import { isUUID } from "class-validator";
 
 import type { AuthenticatedRequest } from "../common/decorators/current-user.decorator.js";
 import { IS_PUBLIC_KEY } from "../common/decorators/public.decorator.js";
-import { PrismaService } from "../prisma/prisma.service.js";
 import { AccessTokenPayload } from "./jwt-payload.js";
+import { SessionsService } from "./sessions.service.js";
 
 /**
  * Global guard: every route requires `Authorization: Bearer <token>` unless it
  * is marked with @Public(). Verifies signature, expiry, issuer and audience,
- * and that the user still exists.
+ * and that its session hasn't been ended (users' sessions go with them).
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
-    private readonly prisma: PrismaService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -44,18 +44,16 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("Invalid or expired access token");
     }
 
-    if (typeof payload.sub !== "string" || !isUUID(payload.sub, "all")) {
+    const { sub: userId, sid: sessionId } = payload;
+    if (
+      !isUUID(userId, "all") ||
+      !isUUID(sessionId, "all") ||
+      !(await this.sessions.isActive(sessionId, userId))
+    ) {
       throw new UnauthorizedException("Invalid or expired access token");
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { userId: payload.sub },
-      select: { userId: true },
-    });
-    if (!user)
-      throw new UnauthorizedException("Invalid or expired access token");
-
-    request.user = { userId: user.userId };
+    request.user = { userId, sessionId };
     return true;
   }
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { apiErrorFromBody, ApiError } from "./errors";
 import type { PaginationMeta } from "./types";
+import { visitorHeaders } from "./visitor";
 
 const DEFAULT_API_URL = "http://localhost:4000";
 
@@ -42,7 +43,10 @@ export async function apiRequest<T>(
   path: string,
   { method = "GET", body, query, token }: ApiRequestOptions = {},
 ): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(await visitorHeaders()),
+  };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 

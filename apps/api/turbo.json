@@ -24,6 +24,7 @@
         "AUTH_RATE_LIMIT_TTL_SECONDS",
         "AUTH_RATE_LIMIT_MAX",
         "TRUST_PROXY",
+        "WEB_API_SECRET",
         "FDC_API_KEY",
         "FDC_API_BASE_URL",
         "FDC_TIMEOUT_MS",

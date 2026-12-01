@@ -41,6 +41,7 @@ export function buildLoggerParams(options: {
         paths: [
           "req.headers.authorization",
           "req.headers.cookie",
+          'req.headers["x-web-api-secret"]',
           'res.headers["set-cookie"]',
           "*.password",
           "*.passwordHash",
