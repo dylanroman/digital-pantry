@@ -36,6 +36,8 @@ import {
   RecipeQueryDto,
   RecipeRatingDto,
   RecipeSummaryDto,
+  RecommendedRecipeDto,
+  RecommendRecipesQueryDto,
   ReportRecipeDto,
 } from "./dto/recipe.dto.js";
 import { RecipesService } from "./recipes.service.js";
@@ -120,6 +122,20 @@ export class RecipesController {
     @Body() dto: ReportRecipeDto,
   ): Promise<void> {
     return this.recipes.report(user.userId, recipeId, dto.reason);
+  }
+
+  @Get("pantries/:pantryId/recipes/recommended")
+  @ApiOperation({
+    summary: "Recommend recipes for what's in a pantry (any member)",
+  })
+  @ApiParam({ name: "pantryId", format: "uuid" })
+  @ApiEnvelopeResponse(RecommendedRecipeDto, { isArray: true })
+  recommend(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("pantryId", ParseUuidPipe) pantryId: string,
+    @Query() query: RecommendRecipesQueryDto,
+  ): Promise<RecommendedRecipeDto[]> {
+    return this.recipes.recommend(user.userId, pantryId, query);
   }
 
   @Post("pantries/:pantryId/recipes/:recipeId/groceries")

@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { haveText, isId, ratingText, recipesHref } from "./recipes";
+import { haveText, isId, ratingText, recipesHref, shortList } from "./recipes";
 
 describe("recipes", () => {
   it("builds links", () => {
     expect(recipesHref({})).toBe("/recipes");
     expect(recipesHref({ pantry: "p", q: "a b", page: 2 })).toBe(
       "/recipes?pantry=p&q=a+b&page=2",
+    );
+    expect(recipesHref({ pantry: "p", haveAll: true })).toBe(
+      "/recipes?pantry=p&have=all",
+    );
+    expect(recipesHref({ pantry: "p", haveAll: false })).toBe(
+      "/recipes?pantry=p",
     );
   });
 
@@ -30,5 +36,13 @@ describe("recipes", () => {
     expect(isId("0a0a0a0a-0000-4000-8000-000000000001")).toBe(true);
     expect(isId("../users")).toBe(false);
     expect(isId(undefined)).toBe(false);
+  });
+
+  it("shortens lists, but not by one", () => {
+    expect(shortList([], 2)).toBe("");
+    expect(shortList(["Egg", "Milk", "Flour"], 2)).toBe("Egg, Milk, Flour");
+    expect(shortList(["Egg", "Milk", "Flour", "Rice"], 2)).toBe(
+      "Egg, Milk and 2 more",
+    );
   });
 });

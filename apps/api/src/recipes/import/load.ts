@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { type PrismaClient } from "../../generated/prisma/client.js";
+import type {
+  PrismaClient,
+  RecipeStatus,
+} from "../../generated/prisma/client.js";
 import { checkRecipe, markDuplicates, NEEDS_APPROVAL } from "./checks.js";
 import { countUses, readCookbook, STAPLES, type WikiPage } from "./cookbook.js";
 
@@ -13,6 +16,16 @@ export interface LoadResult {
   /** Already up to date, or kept hidden or removed. */
   unchanged: number;
   heldBy: Record<string, number>;
+}
+
+interface RecipeRow {
+  recipeId: string;
+  sourcePageId: number;
+  sourceRevisionId: number;
+  sourceTitle: string;
+  title: string;
+  status: RecipeStatus;
+  requiredCount: number;
 }
 
 const BATCH = 500;
@@ -98,7 +111,6 @@ export async function loadRecipes(
         unchanged: 0,
         heldBy: {},
       };
-      const ids: string[] = [];
       const rows = {
         facts: [] as {
           recipeId: string;
@@ -127,15 +139,8 @@ export async function loadRecipes(
           detail: string;
         }[],
       };
-      const creates: {
-        recipeId: string;
-        sourcePageId: number;
-        sourceRevisionId: number;
-        sourceTitle: string;
-        title: string;
-        status: "PUBLISHED" | "HELD" | "HIDDEN" | "REMOVED";
-        requiredCount: number;
-      }[] = [];
+      const creates: RecipeRow[] = [];
+      const updates: RecipeRow[] = [];
 
       for (const { recipe, checked } of all) {
         const before = existing.get(recipe.pageId);
@@ -176,13 +181,8 @@ export async function loadRecipes(
           status,
           requiredCount: required,
         };
-        if (before) {
-          ids.push(recipeId);
-          await tx.recipe.update({
-            where: { recipeId },
-            data: { ...data, loadedAt: new Date() },
-          });
-        } else creates.push({ recipeId, ...data });
+        if (before) updates.push({ recipeId, ...data });
+        else creates.push({ recipeId, ...data });
 
         for (const [kind, value] of [
           ["DESCRIPTION", recipe.description],
@@ -213,8 +213,31 @@ export async function loadRecipes(
         );
       }
 
-      // Replace what existing recipes say.
-      const where = { recipeId: { in: ids } };
+      // Replace what existing recipes say. Updating them one at a time takes
+      // many minutes over the internet. What was hidden or removed stays so,
+      // even since the load began.
+      await inBatches(
+        updates,
+        (batch) => tx.$executeRaw`
+          UPDATE recipe r SET
+            source_revision_id = u.revision,
+            source_title = u.source_title,
+            title = u.title,
+            status = CASE WHEN r.status IN ('HIDDEN', 'REMOVED') THEN r.status
+                          ELSE u.status::recipe_status END,
+            required_count = u.required,
+            loaded_at = now()
+          FROM unnest(
+            ${batch.map((row) => row.recipeId)}::uuid[],
+            ${batch.map((row) => row.sourceRevisionId)}::int[],
+            ${batch.map((row) => row.sourceTitle)}::text[],
+            ${batch.map((row) => row.title)}::text[],
+            ${batch.map((row) => row.status)}::text[],
+            ${batch.map((row) => row.requiredCount)}::int[]
+          ) AS u(recipe_id, revision, source_title, title, status, required)
+          WHERE r.recipe_id = u.recipe_id`,
+      );
+      const where = { recipeId: { in: updates.map((row) => row.recipeId) } };
       await tx.recipeFact.deleteMany({ where });
       await tx.recipeLine.deleteMany({ where });
       await tx.recipeTemperature.deleteMany({ where });

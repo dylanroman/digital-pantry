@@ -11,6 +11,7 @@ import {
   clearSessionCookie,
   getSessionToken,
   setSessionCookie,
+  setWelcomeCookie,
 } from "../auth/session";
 import { callApi, runAction } from "./run";
 
@@ -127,6 +128,7 @@ export async function signup(
   }
 
   await setSessionCookie(auth.accessToken, auth.expiresIn);
+  await setWelcomeCookie();
   redirect(safeNextPath(formData.get("next")));
 }
 

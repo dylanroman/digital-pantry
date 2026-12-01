@@ -20,11 +20,17 @@ import { ReportRecipe } from "@/components/recipes/report-recipe";
 import { Stars } from "@/components/recipes/stars";
 import { serverGet, serverGetAll } from "@/lib/api/server";
 import type { Pantry, RecipeDetail, RecipeLine } from "@/lib/api/types";
-import { haveText, isId, recipesHref, SAFE_TEMPERATURES } from "@/lib/recipes";
+import {
+  HAVE_ALL,
+  haveText,
+  isId,
+  recipesHref,
+  SAFE_TEMPERATURES,
+} from "@/lib/recipes";
 
 type Props = {
   params: Promise<{ recipeId: string }>;
-  searchParams: Promise<{ pantry?: string }>;
+  searchParams: Promise<{ pantry?: string; have?: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -37,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function RecipePage({ params, searchParams }: Props) {
   const { recipeId } = await params;
   if (!isId(recipeId)) notFound();
-  const { pantry: wanted } = await searchParams;
+  const { pantry: wanted, have } = await searchParams;
   const pantries = await serverGetAll<Pantry>("/pantries", {
     sortBy: "pantryName",
   });
@@ -49,7 +55,10 @@ export default async function RecipePage({ params, searchParams }: Props) {
     `/recipes/${recipeId}`,
     { pantryId: pantry?.pantryId },
   );
-  const backHref = recipesHref({ pantry: pantry?.pantryId ?? "none" });
+  const backHref = recipesHref({
+    pantry: pantry?.pantryId ?? "none",
+    haveAll: pantry !== undefined && have === HAVE_ALL,
+  });
   const of = (...kinds: RecipeLine["kind"][]) =>
     recipe.lines.filter((line) => kinds.includes(line.kind));
   const warnings = of("WARNING");

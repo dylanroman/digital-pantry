@@ -10,14 +10,19 @@ export const SAFE_TEMPERATURES: Record<SafeTemperature, string> = {
   EGGS: "Eggs and egg dishes: 160 °F (71 °C), or until yolk and white are firm",
 };
 
+/** `?have=all`: only recipes with nothing to buy. */
+export const HAVE_ALL = "all";
+
 export function recipesHref(options: {
   pantry?: string;
   q?: string;
+  haveAll?: boolean;
   page?: number;
 }): string {
   const params = new URLSearchParams();
   if (options.pantry) params.set("pantry", options.pantry);
   if (options.q) params.set("q", options.q);
+  if (options.haveAll) params.set("have", HAVE_ALL);
   if (options.page && options.page > 1) {
     params.set("page", String(options.page));
   }
@@ -29,6 +34,13 @@ export function recipesHref(options: {
 export function haveText(have: number, required: number): string {
   if (required === 0 || have >= required) return "You have everything";
   return `You have ${have} of ${required}`;
+}
+
+/** "Egg, Milk and 2 more". */
+export function shortList(names: string[], most: number): string {
+  // Never "and 1 more": that's as long as the name.
+  if (names.length <= most + 1) return names.join(", ");
+  return `${names.slice(0, most).join(", ")} and ${names.length - most} more`;
 }
 
 export function ratingText(rating: {

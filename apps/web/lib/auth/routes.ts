@@ -10,6 +10,8 @@ export const LINK_GOOGLE_PATH = "/link-google";
 export const ADMIN_PATH = "/admin";
 export const ADMIN_LOGIN_PATH = "/admin/login";
 export const SESSION_COOKIE = "dp_session";
+/** Set when an account is created, until its welcome is closed. */
+export const WELCOME_COOKIE = "dp_welcome";
 
 const AUTH_PAGES = new Set([LOGIN_PATH, SIGNUP_PATH, LINK_GOOGLE_PATH]);
 const PUBLIC_PREFIXES = ["/auth/"];

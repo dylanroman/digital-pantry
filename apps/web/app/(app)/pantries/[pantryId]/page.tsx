@@ -1,6 +1,9 @@
+import { Skeleton } from "@repo/ui/skeleton";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { PantryDashboard } from "@/components/pantry/pantry-dashboard";
+import { Recommended } from "@/components/recipes/recommended";
 import { getCurrentUser, serverGet, serverGetAll } from "@/lib/api/server";
 import type {
   Brand,
@@ -53,6 +56,13 @@ export default async function PantryPage({ params }: Props) {
       invites={invites}
       currentUserId={user.userId}
       lookups={{ units, brands, nutrients, categories }}
+      recommended={
+        foods.length > 0 ? (
+          <Suspense fallback={<Skeleton className="h-48 rounded-lg" />}>
+            <Recommended pantry={pantry} limit={3} linkToAll />
+          </Suspense>
+        ) : null
+      }
     />
   );
 }

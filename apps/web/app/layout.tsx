@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
-import { InstallWatcher } from "@/components/install-watcher";
+import { InstallWatcher } from "@/components/install/install-watcher";
 
 import "./globals.css";
 

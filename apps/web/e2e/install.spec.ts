@@ -1,4 +1,6 @@
-import { expect, test } from "./fixtures";
+import { randomUUID } from "node:crypto";
+
+import { expect, PASSWORD, test } from "./fixtures";
 
 test("signed-out browsers can read the manifest and its icons", async ({
   request,
@@ -62,7 +64,7 @@ test("install from the account page", async ({ page, user: _user }) => {
     window.dispatchEvent(event);
   });
   await page.getByRole("link", { name: "Account" }).click();
-  await page.getByRole("button", { name: "Install app" }).click();
+  await page.getByRole("button", { name: "Install on this computer" }).click();
   await expect(
     page.getByText("Digital Pantry is installed on this device."),
   ).toBeVisible();
@@ -78,6 +80,49 @@ test.describe("on an iPhone", () => {
     user: _user,
   }) => {
     await page.goto("/account");
-    await expect(page.getByText(/tap Share, then Add to Home/)).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: "iPhone or iPad", selected: true }),
+    ).toBeVisible();
+    const steps = page.getByRole("tabpanel").getByRole("listitem");
+    await expect(steps).toHaveCount(5);
+    await expect(steps.first()).toContainText(/Open localhost:\d+ in Safari/);
+    await expect(steps.nth(2)).toContainText("Add to Home Screen");
+    // For someone else's phone.
+    await page.getByRole("tab", { name: "Android" }).click();
+    await expect(steps.nth(3)).toContainText("Tap Install.");
+    await expect(page.getByText("On this computer")).toHaveCount(0);
+  });
+});
+
+test.describe("on an Android phone", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36",
+    viewport: { width: 360, height: 640 },
+  });
+  test("shows Android's steps first, all reachable on a small screen", async ({
+    page,
+  }) => {
+    await page.goto("/signup");
+    await page.getByLabel("First name").fill("Annie");
+    await page.getByLabel("Last name").fill("Easley");
+    await page.getByLabel("Email").fill(`e2e-${randomUUID()}@example.com`);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Confirm password", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
+    const dialog = page.getByRole("dialog", { name: "Welcome, Annie!" });
+    await expect(
+      dialog.getByRole("tab", { name: "Android", selected: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText(/Open localhost:\d+ in Chrome/),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await expect(dialog).toBeHidden();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
   });
 });

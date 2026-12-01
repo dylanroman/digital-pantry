@@ -181,6 +181,36 @@ describe("Recipes (e2e)", () => {
       expect((await list()).every((r) => r.haveCount === null)).toBe(true);
     });
 
+    it("can leave out recipes that need shopping", async () => {
+      const all = async (query: object = {}) => {
+        const res = await http()
+          .get("/recipes")
+          .query({ pantryId, haveAll: true, ...query })
+          .set(user.auth)
+          .expect(200);
+        return res.body as {
+          data: Recipe[];
+          meta: { totalItems: number; totalPages: number };
+        };
+      };
+      expect((await all()).data).toEqual([]);
+      await add("Whole Milk");
+      await add("Large Eggs");
+      expect((await all()).data).toEqual([]); // no flour
+      await add("All-Purpose Flour");
+      // Not the salt (a staple) or the butter (optional).
+      const { data, meta } = await all();
+      expect(data.map((r) => [r.title, r.haveCount, r.requiredCount])).toEqual([
+        ["Test Pancakes", 3, 3],
+      ]);
+      expect(meta).toMatchObject({ totalItems: 1, totalPages: 1 });
+      expect((await all({ search: "pasta" })).data).toEqual([]);
+      expect(await list({ pantryId, haveAll: false })).toHaveLength(4);
+      for (const query of [{ haveAll: true }, { pantryId, haveAll: "maybe" }]) {
+        await http().get("/recipes").query(query).set(user.auth).expect(400);
+      }
+    });
+
     it("accepts either of two ingredients, and a specific kind", async () => {
       await add("Creamy Peanut Butter");
       await add("Cheddar Cheese Slices");
@@ -271,6 +301,112 @@ describe("Recipes (e2e)", () => {
       });
       await http().get(`/recipes/${held.recipeId}`).set(user.auth).expect(404);
       await rate(held.recipeId, 5).expect(404);
+    });
+  });
+
+  describe("recommendations", () => {
+    interface Recommended extends Recipe {
+      uses: string[];
+      missing: string[];
+    }
+    const recommended = async (as = user, query: object = {}) => {
+      const res = await http()
+        .get(`/pantries/${pantryId}/recipes/recommended`)
+        .query(query)
+        .set(as.auth)
+        .expect(200);
+      return (res.body as { data: Recommended[] }).data;
+    };
+
+    it("says what each uses and is missing, closest first", async () => {
+      await add("Whole Milk");
+      await add("Large Eggs");
+      await add("Rolled Oats", "0"); // used up
+      const [first, ...others] = await recommended(member);
+      expect(first).toMatchObject({
+        title: "Test Pancakes",
+        haveCount: 2,
+        requiredCount: 3,
+        missing: ["Flour"],
+        rating: { average: null, count: 0 },
+        servings: "4",
+        time: "30 minutes",
+      });
+      expect([...first.uses].sort()).toEqual(["Egg", "Milk"]);
+      // The same counts as the list of all recipes.
+      const all = await list({ pantryId });
+      for (const pick of [first, ...others]) {
+        const same = all.find((r) => r.recipeId === pick.recipeId);
+        expect(same).toMatchObject({
+          haveCount: pick.haveCount,
+          requiredCount: pick.requiredCount,
+        });
+        expect(pick.haveCount).toBeGreaterThan(0);
+      }
+      expect(await recommended(user, { limit: 1 })).toEqual([first]);
+    });
+
+    it("can leave out recipes that need shopping", async () => {
+      await add("Whole Milk");
+      await add("Large Eggs");
+      expect(await recommended()).not.toEqual([]);
+      expect(await recommended(user, { haveAll: true })).toEqual([]);
+      await add("All-Purpose Flour");
+      const picks = await recommended(user, { haveAll: true });
+      expect(picks.map((r) => [r.title, r.missing])).toEqual([
+        ["Test Pancakes", []],
+      ]);
+    });
+
+    it("has none for a pantry that's empty or has nothing it knows", async () => {
+      expect(await recommended()).toEqual([]);
+      await add("Dish Soap");
+      expect(await recommended()).toEqual([]);
+    });
+
+    it("leaves out held and hidden recipes, and ones the user disliked or reported", async () => {
+      await add("Whole Milk");
+      await add("Large Eggs");
+      await add("All-Purpose Flour");
+      const pancakes = await find("Pancakes");
+      const titles = async (as = user) =>
+        (await recommended(as)).map((r) => r.title);
+      const held = await ctx.prisma.recipe.findMany({
+        where: { status: "HELD" },
+      });
+      for (const { title } of held) {
+        expect(await titles()).not.toContain(title);
+      }
+      expect(await titles()).toContain("Test Pancakes");
+
+      await rate(pancakes, 2).expect(200);
+      expect(await titles()).not.toContain("Test Pancakes");
+      expect(await titles(member)).toContain("Test Pancakes");
+      await rate(pancakes, 5).expect(200);
+      expect(await titles()).toContain("Test Pancakes");
+
+      await report(pancakes, "WRONG").expect(204);
+      expect(await titles()).not.toContain("Test Pancakes");
+      expect(await titles(member)).toContain("Test Pancakes");
+
+      await ctx.prisma.recipe.update({
+        where: { recipeId: pancakes },
+        data: { status: "HIDDEN" },
+      });
+      expect(await titles(member)).not.toContain("Test Pancakes");
+    });
+
+    it("is only for members, and checks the limit", async () => {
+      const path = `/pantries/${pantryId}/recipes/recommended`;
+      await http().get(path).expect(401);
+      await http().get(path).set(outsider.auth).expect(404);
+      for (const limit of ["0", "25", "x"]) {
+        await http().get(path).query({ limit }).set(user.auth).expect(400);
+      }
+      await http()
+        .get("/pantries/nope/recipes/recommended")
+        .set(user.auth)
+        .expect(400);
     });
   });
 

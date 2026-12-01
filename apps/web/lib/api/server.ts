@@ -33,6 +33,25 @@ export async function serverGet<T>(
   }
 }
 
+/**
+ * For extras a page can do without: null when they can't be loaded, e.g. when
+ * the API is older than the site. Only an expired session still redirects.
+ */
+export async function serverTryGet<T>(
+  path: string,
+  query?: ApiRequestOptions["query"],
+): Promise<T | null> {
+  const token = await getSessionToken();
+  if (!token) redirect(LOGIN_PATH);
+  try {
+    return (await apiRequest<T>(path, { token, query })).data;
+  } catch (error) {
+    if (!isApiError(error)) throw error;
+    if (error.status === 401) redirect(SESSION_EXPIRED_PATH);
+    return null;
+  }
+}
+
 /** One page of a paginated list. */
 export async function serverGetPage<T>(
   path: string,

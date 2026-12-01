@@ -5,29 +5,33 @@ import { Input } from "@repo/ui/input";
 import { NativeSelect } from "@repo/ui/native-select";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 
 import type { Pantry } from "@/lib/api/types";
-import { recipesHref } from "@/lib/recipes";
+import { HAVE_ALL, recipesHref } from "@/lib/recipes";
 
-/** Which pantry to cook from, and a title search. */
+/** Which pantry to cook from, a title search, and only what needs no shopping. */
 export function RecipeFilters({
   pantries,
   pantry,
   query,
+  haveAll,
 }: {
   pantries: Pantry[];
   /** A pantry's id, or "none". */
   pantry: string;
   query: string;
+  haveAll: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Ticked at once, not when the recipes arrive.
+  const [ticked, setTicked] = useOptimistic(haveAll);
 
   return (
     <form
       action="/recipes"
-      className="mb-6 flex flex-col gap-3 sm:flex-row"
+      className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap"
       aria-busy={pending}
     >
       {pantries.length > 0 ? (
@@ -37,7 +41,11 @@ export function RecipeFilters({
           value={pantry}
           className="sm:w-56"
           onChange={(event) => {
-            const href = recipesHref({ pantry: event.target.value, q: query });
+            const href = recipesHref({
+              pantry: event.target.value,
+              q: query,
+              haveAll: ticked && event.target.value !== "none",
+            });
             startTransition(() => router.push(href));
           }}
         >
@@ -64,6 +72,25 @@ export function RecipeFilters({
           Search
         </Button>
       </div>
+      {pantry === "none" ? null : (
+        <label className="flex w-fit cursor-pointer items-center gap-2.5 py-1 text-sm sm:basis-full">
+          <input
+            type="checkbox"
+            name="have"
+            value={HAVE_ALL}
+            checked={ticked}
+            className="size-5 shrink-0 accent-[var(--color-primary)]"
+            onChange={(event) => {
+              const next = event.target.checked;
+              startTransition(() => {
+                setTicked(next);
+                router.push(recipesHref({ pantry, q: query, haveAll: next }));
+              });
+            }}
+          />
+          Hide recipes I&apos;d need to buy ingredients for
+        </label>
+      )}
     </form>
   );
 }

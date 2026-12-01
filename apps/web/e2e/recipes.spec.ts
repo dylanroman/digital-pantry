@@ -47,7 +47,7 @@ test("find a recipe for the pantry and buy what's missing", async ({
     .getByRole("link", { name: "Recipes" })
     .click();
   await expect(page.getByText("from Recipe Kitchen")).toBeVisible();
-  const list = page.getByRole("list", { name: "Recipes" });
+  const list = page.getByRole("list", { name: "Recipes", exact: true });
   // Pancakes need flour, eggs and milk: the closest.
   const first = list.getByRole("listitem").first();
   await expect(first).toContainText("Test Pancakes");
@@ -118,6 +118,125 @@ test("find a recipe for the pantry and buy what's missing", async ({
   await expect(
     page.getByRole("heading", { name: "No recipes found" }),
   ).toBeVisible();
+});
+
+test("hide recipes that need shopping", async ({ page, user: _user }) => {
+  await createPantryViaUi(page, "Full Kitchen");
+  const pantryUrl = page.url();
+  await addFromCatalog(page, "eggs", "Large Eggs");
+  await addFromCatalog(page, "milk", "Whole Milk");
+  await page.goto("/recipes");
+  const list = page.getByRole("list", { name: "Recipes", exact: true });
+  const hide = page.getByRole("checkbox", {
+    name: "Hide recipes I'd need to buy ingredients for",
+  });
+  await expect(list).toBeVisible();
+  await hide.check();
+  await expect(
+    page.getByRole("heading", { name: "Nothing without shopping" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/have=all/);
+  await page
+    .getByRole("link", { name: "Show recipes that need shopping" })
+    .click();
+  await expect(list.getByRole("heading", { name: "Test Pasta" })).toBeVisible();
+  await expect(hide).not.toBeChecked();
+
+  await page.goto(pantryUrl);
+  await page.getByRole("button", { name: "Add food" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Custom" }).click();
+  await dialog.getByLabel(/name/i).first().fill("All-Purpose Flour");
+  await dialog
+    .getByRole("button", { name: /^(Create|Add)/ })
+    .last()
+    .click();
+  await expect(dialog).toBeHidden();
+  await page.goto("/recipes");
+  await hide.check();
+  await expect(
+    page.getByRole("heading", { name: "Recipes you have everything for" }),
+  ).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(list).toContainText("Test Pancakes");
+
+  // It stays on through a recipe and back, and a search.
+  await list.getByRole("link").click();
+  await page.getByRole("link", { name: "All recipes" }).click();
+  await expect(hide).toBeChecked();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search recipes" }).fill("pasta");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText(/any recipe matching “pasta”/)).toBeVisible();
+  await hide.uncheck();
+  await expect(list).toContainText("Test Pasta");
+  // There's nothing to have without a pantry.
+  await page.goto("/recipes?pantry=none&have=all");
+  await expect(list.getByRole("heading", { name: "Test Pasta" })).toBeVisible();
+  await expect(hide).toHaveCount(0);
+});
+
+test("recommends recipes for what's in the pantry", async ({
+  page,
+  user: _user,
+}) => {
+  await createPantryViaUi(page, "Idea Kitchen");
+  const picks = page.getByRole("list", { name: "Recommended recipes" });
+  await expect(
+    page.getByRole("heading", { name: "This pantry is empty" }),
+  ).toBeVisible();
+  await expect(picks).toHaveCount(0);
+
+  // On the pantry, as soon as there's something to cook with.
+  await addFromCatalog(page, "eggs", "Large Eggs");
+  await addFromCatalog(page, "milk", "Whole Milk");
+  const first = picks.getByRole("listitem").first();
+  await expect(first).toContainText("Test Pancakes");
+  await expect(first).toContainText("You have 2 of 3");
+  await expect(first).toContainText(/Uses your (Egg, Milk|Milk, Egg)/);
+  await expect(first).toContainText("To buy: Flour");
+
+  await page.getByRole("link", { name: "More recipes" }).click();
+  await expect(
+    page.getByRole("heading", { name: "All recipes" }),
+  ).toBeVisible();
+  await expect(first).toContainText("Test Pancakes");
+  // Not while searching, or without a pantry.
+  await page.getByRole("searchbox", { name: "Search recipes" }).fill("pasta");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Search results" }),
+  ).toBeVisible();
+  await expect(picks).toHaveCount(0);
+  await page.goto("/recipes?pantry=none");
+  await expect(
+    page.getByRole("heading", { name: "All recipes" }),
+  ).toBeVisible();
+  await expect(picks).toHaveCount(0);
+
+  // Not what they didn't like.
+  await page.goto("/recipes");
+  await first.getByRole("link").click();
+  await page.getByRole("radio", { name: /^1 star:/ }).check({ force: true });
+  await expect(async () => {
+    await page.goto("/recipes");
+    await expect(
+      page.getByRole("heading", { name: "All recipes" }),
+    ).toBeVisible();
+    await expect(page.getByText("To buy: Flour")).toHaveCount(0, {
+      timeout: 1000,
+    });
+    await expect(picks.getByText("Test Pancakes")).toHaveCount(0, {
+      timeout: 1000,
+    });
+  }).toPass();
+  // Others' ratings are averaged: don't leave this one for other tests.
+  await page
+    .getByRole("list", { name: "Recipes", exact: true })
+    .getByRole("link", { name: /Test Pancakes/ })
+    .click();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("button", { name: "Clear" })).toHaveCount(0);
 });
 
 test("rate a recipe, change it and take it back", async ({ page, user }) => {

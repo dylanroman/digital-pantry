@@ -7,11 +7,11 @@ import {
 } from "@repo/ui/card";
 import type { Metadata } from "next";
 
-import { InstallApp } from "@/components/account/install-app";
 import { LogoutEverywhere } from "@/components/account/logout-everywhere";
 import { ProfileForm } from "@/components/account/profile-form";
 import { SignInMethods } from "@/components/account/sign-in-methods";
 import { GoogleNotice } from "@/components/auth/google-notice";
+import { InstallGuide } from "@/components/install/install-guide";
 import { PageHeader } from "@/components/page-header";
 import { getCurrentUser, serverGet } from "@/lib/api/server";
 import type { SignInMethods as Methods } from "@/lib/api/types";
@@ -101,15 +101,15 @@ export default async function AccountPage({
         <Card>
           <CardHeader>
             <CardTitle className="font-display text-xl">
-              Install the app
+              Get the phone app
             </CardTitle>
             <CardDescription>
-              Open Digital Pantry from your home screen or desktop, in its own
-              window.
+              Open Digital Pantry from your home screen. It&apos;s free, and you
+              don&apos;t need an app store.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <InstallApp />
+            <InstallGuide />
           </CardContent>
         </Card>
       </div>

@@ -12,7 +12,7 @@ import {
   ShoppingBasket,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
@@ -55,6 +55,8 @@ type PantryDashboardProps = {
   invites: PantryInvite[];
   currentUserId: string;
   lookups: FoodLookups;
+  /** Recipes for this pantry. */
+  recommended?: ReactNode;
 };
 
 type Confirm = { kind: "use-last" | "remove"; item: PantryFood };
@@ -66,6 +68,7 @@ export function PantryDashboard({
   invites,
   currentUserId,
   lookups,
+  recommended,
 }: PantryDashboardProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FoodFilter>("all");
@@ -372,6 +375,7 @@ export function PantryDashboard({
               </p>
             </>
           )}
+          {recommended}
         </div>
 
         <aside className="min-w-0">

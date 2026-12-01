@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 
-import { createUser, expect, PASSWORD, test } from "./fixtures";
+import { closeWelcome, createUser, expect, PASSWORD, test } from "./fixtures";
 
 // Google is e2e/mock-google-server.mjs: an account chooser form, and real
 // RS256 ID tokens that the API verifies against the mock's JWKS.
@@ -38,6 +38,7 @@ test("sign up with Google, then sign in with it again", async ({ page }) => {
   await page.getByRole("link", { name: "Sign up with Google" }).click();
   await chooseGoogleAccount(page, email);
   await expect(page).toHaveURL(/\/pantries$/);
+  await closeWelcome(page, "Grace");
   await expect(page.getByText("Grace Hopper")).toBeVisible();
 
   // A Google-only account doesn't need (or get asked for) a password.
@@ -55,6 +56,7 @@ test("sign up with Google, then sign in with it again", async ({ page }) => {
   await chooseGoogleAccount(page, email);
   await expect(page).toHaveURL(/\/pantries$/);
   await expect(page.getByText("Grace Hopper")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("an existing account confirms its password before Google is linked", async ({
@@ -124,6 +126,7 @@ test("a Google-only account can add a password", async ({ page }) => {
     last: "Johnson",
   });
   await expect(page).toHaveURL(/\/pantries$/);
+  await closeWelcome(page, "Katherine");
 
   await page.goto("/account");
   await page.getByText("Add a password (optional)").click();

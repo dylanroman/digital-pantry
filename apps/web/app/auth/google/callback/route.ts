@@ -15,7 +15,11 @@ import {
   LOGIN_PATH,
   safeNextPath,
 } from "@/lib/auth/routes";
-import { getSessionToken, setSessionCookie } from "@/lib/auth/session";
+import {
+  getSessionToken,
+  setSessionCookie,
+  setWelcomeCookie,
+} from "@/lib/auth/session";
 
 /** API error codes -> short `?google=` reasons the pages explain. */
 function reason(error: unknown): string {
@@ -116,5 +120,6 @@ export async function GET(request: NextRequest) {
   if (!result.auth) return go(`${LOGIN_PATH}?google=failed`);
 
   await setSessionCookie(result.auth.accessToken, result.auth.expiresIn);
+  if (result.status === "ACCOUNT_CREATED") await setWelcomeCookie();
   return go(safeNextPath(oauth.next));
 }

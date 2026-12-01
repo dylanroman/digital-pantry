@@ -10,8 +10,8 @@ interface BeforeInstallPromptEvent extends Event {
   readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-/** `prompt`: can ask now. `ios`, `manual`: the person uses a browser menu. */
-export type InstallState = "installed" | "prompt" | "ios" | "manual";
+/** `prompt`: can ask now. `manual`: the person uses a browser menu. */
+export type InstallState = "installed" | "prompt" | "manual";
 
 let promptEvent: BeforeInstallPromptEvent | null = null;
 let justInstalled = false;
@@ -53,18 +53,28 @@ export function isIos(userAgent: string, maxTouchPoints: number): boolean {
   );
 }
 
-export function getInstallState(): InstallState {
-  if (
-    justInstalled ||
+export type Device = "iphone" | "android" | "computer";
+
+export function deviceOf(userAgent: string, maxTouchPoints: number): Device {
+  if (isIos(userAgent, maxTouchPoints)) return "iphone";
+  return /Android/.test(userAgent) ? "android" : "computer";
+}
+
+export function getDevice(): Device {
+  return deviceOf(navigator.userAgent, navigator.maxTouchPoints);
+}
+
+/** Opened from the home screen (or dock), not in a browser. */
+export function isRunningAsApp(): boolean {
+  return (
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as { standalone?: boolean }).standalone === true
-  ) {
-    return "installed";
-  }
-  if (promptEvent) return "prompt";
-  return isIos(navigator.userAgent, navigator.maxTouchPoints)
-    ? "ios"
-    : "manual";
+  );
+}
+
+export function getInstallState(): InstallState {
+  if (justInstalled || isRunningAsApp()) return "installed";
+  return promptEvent ? "prompt" : "manual";
 }
 
 /** Shows the browser's install prompt. It works once per event. */

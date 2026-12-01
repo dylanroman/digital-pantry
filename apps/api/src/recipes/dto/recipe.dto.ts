@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -12,7 +13,7 @@ import {
 } from "class-validator";
 
 import { PaginationQueryDto } from "../../common/dto/pagination.dto.js";
-import { trimString } from "../../common/utils/normalize.js";
+import { toBoolean, trimString } from "../../common/utils/normalize.js";
 import {
   RecipeLineKind,
   RecipeReportReason,
@@ -47,6 +48,32 @@ export class ListRecipesQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @ApiPropertyOptional({
+    description: "Only recipes the pantry has everything for (needs pantryId)",
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  haveAll?: boolean;
+}
+
+export class RecommendRecipesQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 24, default: 6 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  limit: number = 6;
+
+  @ApiPropertyOptional({
+    description: "Only recipes the pantry has everything for",
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  haveAll?: boolean;
 }
 
 export class RateRecipeDto {
@@ -101,6 +128,22 @@ export class RecipeSummaryDto {
 
   @ApiProperty({ type: RecipeRatingDto })
   rating: RecipeRatingDto;
+}
+
+export class RecommendedRecipeDto extends RecipeSummaryDto {
+  @ApiProperty({
+    type: [String],
+    example: ["Banana", "Egg"],
+    description: "Its ingredients that the pantry has",
+  })
+  uses: string[];
+
+  @ApiProperty({
+    type: [String],
+    example: ["Rolled Oat"],
+    description: "Its ingredients that the pantry doesn't have",
+  })
+  missing: string[];
 }
 
 export class RecipeLineDto {

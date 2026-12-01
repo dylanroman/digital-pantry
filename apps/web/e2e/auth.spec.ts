@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 import { API_URL } from "../playwright.config";
-import { createUser, PASSWORD, signIn } from "./fixtures";
+import { closeWelcome, createUser, PASSWORD, signIn } from "./fixtures";
 
 test("sign up, log out, and log back in", async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.com`;
@@ -20,7 +20,15 @@ test("sign up, log out, and log back in", async ({ page }) => {
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/pantries$/);
+  // It stays until it's closed, then it's gone for good.
+  await expect(
+    page.getByRole("heading", { name: "Welcome, Grace!" }),
+  ).toBeVisible();
+  await page.reload();
+  await closeWelcome(page, "Grace");
+  await page.reload();
   await expect(page.getByText("Hi, Grace")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "No pantries yet" }),
   ).toBeVisible();
@@ -37,6 +45,8 @@ test("sign up, log out, and log back in", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/pantries$/);
+  await expect(page.getByText("Hi, Grace")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("shows server-side validation from the API", async ({ page }) => {

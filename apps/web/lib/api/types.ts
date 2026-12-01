@@ -219,6 +219,13 @@ export interface RecipeSummary {
   rating: RecipeRating;
 }
 
+/** Picked for what's in a pantry. */
+export interface RecommendedRecipe extends RecipeSummary {
+  /** Ingredients the pantry has, the most telling first. */
+  uses: string[];
+  missing: string[];
+}
+
 export interface RecipeLine {
   kind:
     | "INGREDIENT_HEADING"

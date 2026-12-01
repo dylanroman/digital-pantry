@@ -54,6 +54,14 @@ export async function signIn(page: Page, user: TestUser) {
   ]);
 }
 
+/** Closes what new accounts see first: how to get the phone app. */
+export async function closeWelcome(page: Page, firstName: string) {
+  const dialog = page.getByRole("dialog", { name: `Welcome, ${firstName}!` });
+  await expect(dialog.getByText(/Add to Home Screen/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog).toBeHidden();
+}
+
 export async function createPantryViaUi(page: Page, name: string) {
   await page.goto("/pantries");
   await page.getByRole("button", { name: "New pantry" }).click();
