@@ -43,6 +43,13 @@ import type {
   UsdaSearchResult,
 } from "@/lib/api/types";
 import { formatQuantity, isValidQuantity } from "@/lib/decimal";
+import {
+  nameWithAttributes,
+  shortName,
+  simpleFood,
+  simplifyName,
+  type SimpleName,
+} from "@/lib/food-name";
 import { MAX_NOTE_LENGTH } from "@/lib/limits";
 
 import {
@@ -293,7 +300,7 @@ function UsdaTab({
     setAddingId(hit.fdcId);
     setAddError(undefined);
     run(() => addPantryFood(pantryId, { fdcId: hit.fdcId, ...details }), {
-      success: (row) => `Added ${row.food.foodName}`,
+      success: (row) => `Added ${shortName(row.food)}`,
       onSuccess: onDone,
       onError: (failure) => {
         if (failure.fieldErrors) onFieldErrors(failure.fieldErrors);
@@ -428,7 +435,7 @@ function ByIdForm({ pantryId, readDetails, onDone, onFieldErrors }: TabProps) {
           setError(undefined);
           setAlertMessage(undefined);
           run(() => addPantryFood(pantryId, { fdcId: id, ...details }), {
-            success: (row) => `Added ${row.food.foodName}`,
+            success: (row) => `Added ${shortName(row.food)}`,
             onSuccess: onDone,
             onError: (failure) => {
               if (failure.fieldErrors?.quantity || failure.fieldErrors?.notes)
@@ -477,6 +484,16 @@ function ByIdForm({ pantryId, readDetails, onDone, onFieldErrors }: TabProps) {
   );
 }
 
+/** To choose between foods with the same short name. */
+function Attributes({ of }: { of: SimpleName }) {
+  if (of.attributes.length === 0) return null;
+  return (
+    <p className="text-xs break-words text-muted-foreground">
+      {of.attributes.join(", ")}
+    </p>
+  );
+}
+
 /** One USDA product with its brand, serving, category and an Add button. */
 function UsdaHitItem({
   hit,
@@ -491,6 +508,8 @@ function UsdaHitItem({
   adding: boolean;
   onAdd: () => void;
 }) {
+  const simple = simplifyName(hit);
+  const label = nameWithAttributes(simple);
   const serving =
     hit.servingSize && hit.servingSizeUnit
       ? `${formatQuantity(hit.servingSize)} ${hit.servingSizeUnit}`
@@ -498,7 +517,8 @@ function UsdaHitItem({
   return (
     <li className="flex items-center justify-between gap-3 p-3">
       <div className="min-w-0 space-y-1">
-        <p className="font-medium break-words">{hit.foodName}</p>
+        <p className="font-medium break-words">{simple.name}</p>
+        <Attributes of={simple} />
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {hit.brandName ? <span>{hit.brandName}</span> : null}
           {serving ? <span>· {serving}</span> : null}
@@ -537,9 +557,7 @@ function UsdaHitItem({
         disabled={inPantry || disabled}
         onClick={onAdd}
         aria-label={
-          inPantry
-            ? `${hit.foodName} is already in this pantry`
-            : `Add ${hit.foodName}`
+          inPantry ? `${label} is already in this pantry` : `Add ${label}`
         }
       >
         {adding ? (
@@ -586,7 +604,7 @@ function BarcodeTab({
     setAddingId(hit.fdcId);
     setError(undefined);
     run(() => addPantryFood(pantryId, { fdcId: hit.fdcId, ...details }), {
-      success: (row) => `Added ${row.food.foodName}`,
+      success: (row) => `Added ${shortName(row.food)}`,
       onSuccess: onDone,
       onError: (failure) => {
         if (failure.fieldErrors) onFieldErrors(failure.fieldErrors);
@@ -674,7 +692,7 @@ function CatalogTab({
     if (!details) return;
     setAddingId(food.foodId);
     run(() => addPantryFood(pantryId, { foodId: food.foodId, ...details }), {
-      success: `Added ${food.foodName}`,
+      success: `Added ${shortName(food)}`,
       onSuccess: onDone,
       onError: (failure) => {
         if (failure.fieldErrors) onFieldErrors(failure.fieldErrors);
@@ -717,13 +735,16 @@ function CatalogTab({
             {results.map((food) => {
               const inPantry = existingFoodIds.has(food.foodId);
               const serving = describeServing(food);
+              const simple = simpleFood(food);
+              const label = nameWithAttributes(simple);
               return (
                 <li
                   key={food.foodId}
                   className="flex items-center justify-between gap-3 p-3"
                 >
                   <div className="min-w-0 space-y-1">
-                    <p className="font-medium break-words">{food.foodName}</p>
+                    <p className="font-medium break-words">{simple.name}</p>
+                    <Attributes of={simple} />
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <SourceBadge food={food} />
                       <CategoryBadge food={food} />
@@ -738,8 +759,8 @@ function CatalogTab({
                     onClick={() => add(food)}
                     aria-label={
                       inPantry
-                        ? `${food.foodName} is already in this pantry`
-                        : `Add ${food.foodName}`
+                        ? `${label} is already in this pantry`
+                        : `Add ${label}`
                     }
                   >
                     {pending && addingId === food.foodId ? (
@@ -788,7 +809,7 @@ function CustomTab({
               details.notes,
             ),
           {
-            success: (row) => `Created and added ${row.food.foodName}`,
+            success: (row) => `Created and added ${shortName(row.food)}`,
             onSuccess: onDone,
             onError: (failure) => {
               setErrors(failure.fieldErrors ?? {});

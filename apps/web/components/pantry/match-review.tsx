@@ -16,6 +16,7 @@ import {
   formatQuantity,
   isValidQuantity,
 } from "@/lib/decimal";
+import { simplifyName } from "@/lib/food-name";
 
 /**
  * A line (from a receipt, or said aloud) to review before adding: the food
@@ -59,7 +60,12 @@ function candidateLabel(c: MatchCandidate): string {
     c.reason === "search" && isGenericUsda(c.usdaDataType)
       ? "USDA generic"
       : REASON_LABEL[c.reason];
-  return `${c.foodName}${brand} (${reason})`;
+  const { name, attributes } = simplifyName({
+    foodName: c.foodName,
+    dataType: c.usdaDataType,
+    brandName: c.brandName,
+  });
+  return `${[name, ...attributes].join(", ")}${brand} (${reason})`;
 }
 
 /** What to send to the bulk add for a row, or null if nothing is chosen. */

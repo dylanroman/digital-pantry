@@ -22,6 +22,8 @@ import {
 
 type PantryFoodCardProps = {
   item: PantryFood;
+  /** Short, unless another food here has the same short name. */
+  name: string;
   busy: boolean;
   onIncrease: (item: PantryFood) => void;
   onDecrease: (item: PantryFood) => void;
@@ -32,6 +34,7 @@ type PantryFoodCardProps = {
 
 export function PantryFoodCard({
   item,
+  name,
   busy,
   onIncrease,
   onDecrease,
@@ -50,7 +53,7 @@ export function PantryFoodCard({
       aria-labelledby={headingId}
       aria-busy={busy || undefined}
       className={cn(
-        "flex h-full flex-col gap-4 rounded-lg border bg-card p-4 shadow-card transition-opacity sm:p-5",
+        "relative flex h-full flex-col gap-4 rounded-lg border bg-card p-4 shadow-card transition-opacity sm:p-5",
         low ? "border-warning-border" : "border-border",
         busy && "opacity-70",
       )}
@@ -58,7 +61,14 @@ export function PantryFoodCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
           <h3 id={headingId} className="text-base font-semibold break-words">
-            {food.foodName}
+            {/* The whole card opens the details; its other buttons are on top. */}
+            <button
+              type="button"
+              onClick={() => onShowDetails(item)}
+              className="cursor-pointer rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-lg hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {name}
+            </button>
           </h3>
           <div className="flex flex-wrap gap-1.5">
             <SourceBadge food={food} />
@@ -66,12 +76,12 @@ export function PantryFoodCard({
             <CategoryBadge food={food} />
           </div>
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div className="relative z-10 flex shrink-0 gap-1">
           <Button
             variant="ghost"
             size="icon-sm"
             onClick={() => onShowDetails(item)}
-            aria-label={`Nutrition and details for ${food.foodName}`}
+            aria-label={`Nutrition and details for ${name}`}
           >
             <Info aria-hidden="true" />
           </Button>
@@ -80,7 +90,7 @@ export function PantryFoodCard({
             size="icon-sm"
             onClick={() => onEdit(item)}
             disabled={busy}
-            aria-label={`Edit ${food.foodName}`}
+            aria-label={`Edit ${name}`}
           >
             <Pencil aria-hidden="true" />
           </Button>
@@ -90,14 +100,14 @@ export function PantryFoodCard({
             className="text-destructive hover:bg-destructive-soft hover:text-destructive"
             onClick={() => onRemove(item)}
             disabled={busy}
-            aria-label={`Remove ${food.foodName} from this pantry`}
+            aria-label={`Remove ${name} from this pantry`}
           >
             <Trash2 aria-hidden="true" />
           </Button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-md bg-muted/70 p-1.5">
+      <div className="relative z-10 flex items-center justify-between gap-3 rounded-md bg-muted/70 p-1.5">
         <Button
           variant="outline"
           size="icon-sm"
@@ -105,10 +115,10 @@ export function PantryFoodCard({
           disabled={busy}
           aria-label={
             empty
-              ? `Remove ${food.foodName}`
+              ? `Remove ${name}`
               : low
-                ? `Use the last of ${food.foodName}`
-                : `Use 1 ${food.foodName}`
+                ? `Use the last of ${name}`
+                : `Use 1 ${name}`
           }
         >
           <Minus aria-hidden="true" />
@@ -118,7 +128,7 @@ export function PantryFoodCard({
           onClick={() => onEdit(item)}
           disabled={busy}
           className="group min-w-0 cursor-pointer rounded-md px-2 py-0.5 text-center outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
-          aria-label={`Quantity ${formatQuantity(item.quantity)}. Set an exact quantity for ${food.foodName}`}
+          aria-label={`Quantity ${formatQuantity(item.quantity)}. Set an exact quantity for ${name}`}
         >
           <span
             aria-live="polite"
@@ -136,7 +146,7 @@ export function PantryFoodCard({
           size="icon-sm"
           onClick={() => onIncrease(item)}
           disabled={busy}
-          aria-label={`Add 1 ${food.foodName}`}
+          aria-label={`Add 1 ${name}`}
         >
           <Plus aria-hidden="true" />
         </Button>

@@ -9,6 +9,7 @@ import {
   FoodSummaryRow,
   toFoodSummaryDto,
 } from "../../catalog/foods/dto/food.dto.js";
+import { foodNameWhere } from "../../catalog/foods/food-search.js";
 import { visibleFoodWhere } from "../../catalog/foods/food-access.js";
 import { UsdaFoodsService } from "../../catalog/foods/usda/usda-foods.service.js";
 import { barcodeCandidates } from "../../catalog/products/gtin.js";
@@ -86,9 +87,7 @@ export class PantryFoodsService {
     const where: Prisma.PantryFoodWhereInput = {
       pantryId,
       food: {
-        foodName: query.search
-          ? { contains: query.search, mode: "insensitive" }
-          : undefined,
+        ...foodNameWhere(query.search),
         foodBrand: query.brandId ? { brandId: query.brandId } : undefined,
         foodCategory: query.categoryId
           ? { categoryId: query.categoryId }

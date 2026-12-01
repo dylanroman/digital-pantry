@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert } from "@repo/ui/alert";
+import { Badge } from "@repo/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -13,8 +14,9 @@ import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { getFoodDetail } from "@/lib/actions/pantries";
-import type { FoodDetail } from "@/lib/api/types";
+import type { FoodDetail, FoodSummary } from "@/lib/api/types";
 import { formatQuantity } from "@/lib/decimal";
+import { simpleFood } from "@/lib/food-name";
 
 import { SourceBadge, USDA_DATASET_LABEL, describeServing } from "./food-meta";
 
@@ -23,35 +25,66 @@ type State =
   | { status: "loaded"; food: FoodDetail }
   | { status: "error"; message: string };
 
-/** Nutrition facts and source details for one food. */
+/** Attributes, nutrition facts and source details for one food. */
 export function FoodDetailsDialog({
-  foodId,
-  foodName,
+  food,
   onClose,
 }: {
-  foodId: string | null;
-  foodName?: string;
+  food: FoodSummary | null;
   onClose: () => void;
 }) {
+  const simple = food ? simpleFood(food) : null;
   return (
     <Dialog
-      open={foodId !== null}
+      open={food !== null}
       onOpenChange={(open) => (open ? null : onClose())}
     >
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{foodName ?? "Food details"}</DialogTitle>
+          <DialogTitle>{simple?.name ?? "Food details"}</DialogTitle>
           <DialogDescription>
             Nutrition per serving and where this food comes from.
           </DialogDescription>
         </DialogHeader>
-        {foodId ? <FoodDetailsBody key={foodId} foodId={foodId} /> : null}
+        {simple && simple.attributes.length > 0 ? (
+          <section aria-labelledby="food-attributes" className="mb-5">
+            <h3
+              id="food-attributes"
+              className="mb-2 text-sm text-muted-foreground"
+            >
+              Attributes
+            </h3>
+            <ul
+              aria-labelledby="food-attributes"
+              className="flex flex-wrap gap-1.5"
+            >
+              {simple.attributes.map((attribute) => (
+                <li key={attribute} className="min-w-0">
+                  <Badge className="whitespace-normal">{attribute}</Badge>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {food ? (
+          <FoodDetailsBody
+            key={food.foodId}
+            foodId={food.foodId}
+            shownAs={simple?.name ?? food.foodName}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function FoodDetailsBody({ foodId }: { foodId: string }) {
+function FoodDetailsBody({
+  foodId,
+  shownAs,
+}: {
+  foodId: string;
+  shownAs: string;
+}) {
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
@@ -96,6 +129,12 @@ function FoodDetailsBody({ foodId }: { foodId: string }) {
   return (
     <div className="space-y-5">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        {food.foodName === shownAs ? null : (
+          <div className="col-span-2">
+            <dt className="text-muted-foreground">USDA name</dt>
+            <dd className="mt-1 font-medium break-words">{food.foodName}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-muted-foreground">Source</dt>
           <dd className="mt-1">

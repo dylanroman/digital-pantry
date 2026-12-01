@@ -35,6 +35,7 @@ import {
   formatQuantity,
   isLowStock,
 } from "@/lib/decimal";
+import { distinctNames, matchesWords, shortName } from "@/lib/food-name";
 
 import { FoodDetailsDialog } from "../foods/food-details-dialog";
 import type { FoodLookups } from "../foods/food-fields";
@@ -80,6 +81,10 @@ export function PantryDashboard({
   const [busyId, setBusyId] = useState<string | null>(null);
   const { pending, run } = useAction();
 
+  const names = useMemo(
+    () => distinctNames(foods.map((item) => item.food)),
+    [foods],
+  );
   const lowStockCount = useMemo(
     () => foods.filter((f) => isLowStock(f.quantity)).length,
     [foods],
@@ -115,14 +120,16 @@ export function PantryDashboard({
       }
       if (!q) return true;
       return (
-        item.food.foodName.toLowerCase().includes(q) ||
+        matchesWords(item.food, q) ||
         (item.food.brand?.brandName.toLowerCase().includes(q) ?? false) ||
         (item.food.category?.categoryName.toLowerCase().includes(q) ?? false) ||
         (item.notes?.toLowerCase().includes(q) ?? false)
       );
     });
+    const nameOf = (item: PantryFood) =>
+      names.get(item.foodId) ?? item.food.foodName;
     const byName = (a: PantryFood, b: PantryFood) =>
-      a.food.foodName.localeCompare(b.food.foodName, undefined, {
+      nameOf(a).localeCompare(nameOf(b), undefined, {
         sensitivity: "base",
       });
     return filtered.sort((a, b) => {
@@ -137,7 +144,7 @@ export function PantryDashboard({
           return byName(a, b);
       }
     });
-  }, [foods, query, filter, sort, categoryId]);
+  }, [foods, names, query, filter, sort, categoryId]);
 
   function withBusy(item: PantryFood, fn: () => void) {
     setBusyId(item.foodId);
@@ -176,14 +183,14 @@ export function PantryDashboard({
         run(
           () => consumePantryFood(pantry.pantryId, item.foodId, item.quantity),
           {
-            success: `Used up ${item.food.foodName}. It's been removed from the pantry.`,
+            success: `Used up ${shortName(item.food)}. It's been removed from the pantry.`,
           },
         ),
       );
     } else {
       withBusy(item, () =>
         run(() => removePantryFood(pantry.pantryId, item.foodId), {
-          success: `Removed ${item.food.foodName}`,
+          success: `Removed ${shortName(item.food)}`,
         }),
       );
     }
@@ -350,6 +357,7 @@ export function PantryDashboard({
                     <li key={item.foodId}>
                       <PantryFoodCard
                         item={item}
+                        name={names.get(item.foodId) ?? item.food.foodName}
                         busy={pending && busyId === item.foodId}
                         onIncrease={increase}
                         onDecrease={decrease}
@@ -394,8 +402,7 @@ export function PantryDashboard({
         onClose={() => setEditing(null)}
       />
       <FoodDetailsDialog
-        foodId={details?.foodId ?? null}
-        foodName={details?.food.foodName}
+        food={details?.food ?? null}
         onClose={() => setDetails(null)}
       />
       <ConfirmDialog
@@ -404,8 +411,8 @@ export function PantryDashboard({
         onConfirm={onConfirm}
         title={
           confirm?.kind === "use-last"
-            ? `Use the last of ${confirm.item.food.foodName}?`
-            : `Remove ${confirm?.item.food.foodName ?? "this food"}?`
+            ? `Use the last of ${shortName(confirm.item.food)}?`
+            : `Remove ${confirm ? shortName(confirm.item.food) : "this food"}?`
         }
         description={
           confirm?.kind === "use-last"

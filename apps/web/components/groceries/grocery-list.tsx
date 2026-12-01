@@ -3,20 +3,21 @@
 import { Button } from "@repo/ui/button";
 import { toast } from "@repo/ui/toaster";
 import { cn } from "@repo/ui/lib/utils";
-import { ShoppingCart, Trash2, X } from "lucide-react";
+import { Info, ShoppingCart, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useState } from "react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
+import { FoodDetailsDialog } from "@/components/foods/food-details-dialog";
 import { useAction } from "@/hooks/use-action";
 import {
   removeAllGroceryItems,
   removeGroceryItem,
   setGroceryItemChecked,
 } from "@/lib/actions/groceries";
-import type { GroceryKind } from "@/lib/api/types";
+import type { FoodSummary, GroceryKind } from "@/lib/api/types";
 
 /** A food that ran out, or an ingredient a recipe needs. */
 export interface GroceryEntry {
@@ -25,6 +26,8 @@ export interface GroceryEntry {
   kind: GroceryKind;
   id: string;
   name: string;
+  /** For its details; ingredients have none. */
+  food: FoodSummary | null;
   /** Brand, or why it's here. */
   detail: string | null;
   checked: boolean;
@@ -139,7 +142,8 @@ function GroceryRow({
   const removing = useAction();
   // Ticks right away; goes back if saving fails.
   const [checked, setChecked] = useOptimistic(item.checked);
-  const { pantryId, kind, id: itemId, name, detail } = item;
+  const { pantryId, kind, id: itemId, name, food, detail } = item;
+  const [showing, setShowing] = useState(false);
 
   // Someone else in the pantry may have taken it off the list.
   function onError(failure: { error: string }) {
@@ -182,6 +186,23 @@ function GroceryRow({
           ) : null}
         </span>
       </label>
+      {food ? (
+        <>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="shrink-0"
+            aria-label={`Details of ${name}`}
+            onClick={() => setShowing(true)}
+          >
+            <Info aria-hidden="true" />
+          </Button>
+          <FoodDetailsDialog
+            food={showing ? food : null}
+            onClose={() => setShowing(false)}
+          />
+        </>
+      ) : null}
       <Button
         size="sm"
         variant="ghost"

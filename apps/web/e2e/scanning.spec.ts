@@ -198,21 +198,21 @@ test("add produce from a receipt using USDA generic foods", async ({
   await page.getByRole("button", { name: "Find matches" }).click();
 
   // A Foundation food is suggested first (or the one confirmed before).
-  await expect(chosenFood(page, "BANANAS")).toHaveText(/^Bananas, .*raw \(/);
-  await expect(chosenFood(page, "STRAWB 1LB")).toHaveText(/^Strawberries, raw/);
+  await expect(chosenFood(page, "BANANAS")).toHaveText(/^Bananas, .*Raw \(/);
+  await expect(chosenFood(page, "STRAWB 1LB")).toHaveText(/^Strawberries, Raw/);
 
   // Pick the ripe bananas explicitly (Foundation also has overripe ones).
   const bananaSelect = page.getByRole("combobox", { name: "Food for BANANAS" });
   const ripe = await bananaSelect
-    .locator("option", { hasText: "Bananas, ripe and slightly ripe, raw" })
+    .locator("option", { hasText: "Bananas, Ripe and slightly ripe, Raw" })
     .first()
     .getAttribute("value");
   await bananaSelect.selectOption(ripe ?? "");
   await page.getByRole("textbox", { name: "Quantity for BANANAS" }).fill("6");
   await page.getByRole("button", { name: "Add 2 items to Produce" }).click();
 
-  const name = "Bananas, ripe and slightly ripe, raw";
-  const bananas = page.getByRole("article", { name });
+  const name = "Bananas";
+  const bananas = page.getByRole("article", { name, exact: true });
   await expect(
     bananas.getByRole("button", { name: /^Quantity 6\./ }),
   ).toBeVisible();
@@ -231,6 +231,105 @@ test("add produce from a receipt using USDA generic foods", async ({
   ).toBeVisible();
 });
 
+test("foods have short names, and show their attributes when pressed", async ({
+  page,
+  user: _user,
+}) => {
+  await createPantryViaUi(page, "Short Names");
+  const chicken = "Chicken Breast (Boneless, Skinless, Raw)";
+  const addUsda = async (search: string, name: string) => {
+    await page.getByRole("button", { name: "Add food" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("searchbox", { name: "Search USDA foods" })
+      .fill(search);
+    await dialog.getByRole("button", { name: "Search", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: `Add ${name}`, exact: true })
+      .click();
+    await expect(dialog).toBeHidden();
+  };
+  await addUsda("chicken breast", chicken);
+  const card = page.getByRole("article", {
+    name: "Chicken Breast",
+    exact: true,
+  });
+  await expect(card).toBeVisible();
+  await expect(card.getByText("Boneless")).toHaveCount(0);
+
+  // Anywhere on the card that isn't another button.
+  const box = await card.boundingBox();
+  await card.click({ position: { x: 12, y: (box?.height ?? 20) - 8 } });
+  const details = page.getByRole("dialog", { name: "Chicken Breast" });
+  await expect(
+    details.getByRole("list", { name: "Attributes" }).getByRole("listitem"),
+  ).toHaveText(["Boneless", "Skinless", "Raw"]);
+  await expect(
+    details.getByText("Chicken, breast, boneless, skinless, raw"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  // The card's other buttons still work, and the keyboard opens it too.
+  await card.getByRole("button", { name: "Add 1 Chicken Breast" }).click();
+  await expect(
+    card.getByRole("button", { name: /^Quantity 2\./ }),
+  ).toBeVisible();
+  await expect(details).toBeHidden();
+  await card
+    .getByRole("button", { name: "Chicken Breast", exact: true })
+    .press("Enter");
+  await expect(details).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Found by the short name, here and in the catalog.
+  await page
+    .getByRole("searchbox", { name: "Search this pantry" })
+    .fill("chicken breast");
+  await expect(card).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search this pantry" }).fill("");
+
+  // Foods with the same short name show their attributes to tell them apart.
+  await addUsda("bananas overripe", "Bananas (Overripe, Raw)");
+  await expect(
+    page.getByRole("article", { name: "Bananas", exact: true }),
+  ).toBeVisible();
+  await addUsda("bananas", "Bananas (Ripe and slightly ripe, Raw)");
+  for (const name of [
+    "Bananas (Overripe)",
+    "Bananas (Ripe and slightly ripe)",
+  ]) {
+    await expect(
+      page.getByRole("article", { name, exact: true }),
+    ).toBeVisible();
+  }
+
+  await page.goto("/foods?q=chicken+breast");
+  await page
+    .getByRole("button", { name: "Chicken Breast", exact: true })
+    .click();
+  await expect(
+    details.getByRole("list", { name: "Attributes" }).getByRole("listitem"),
+  ).toHaveText(["Boneless", "Skinless", "Raw"]);
+  await page.keyboard.press("Escape");
+
+  // And on the grocery list.
+  await page.goto("/pantries");
+  await page
+    .getByRole("link", { name: /Short Names/ })
+    .first()
+    .click();
+  await card
+    .getByRole("button", { name: "Remove Chicken Breast from this pantry" })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(card).toBeHidden();
+  await page.goto("/grocery-list");
+  await page.getByRole("button", { name: "Details of Chicken Breast" }).click();
+  await expect(details.getByText("Skinless", { exact: true })).toBeVisible();
+});
+
 test("USDA search shows Foundation foods first for produce", async ({
   page,
   user: _user,
@@ -247,7 +346,7 @@ test("USDA search shows Foundation foods first for produce", async ({
     .getByRole("listitem")
     .first();
   // Foundation Foods first.
-  await expect(first).toContainText(/Bananas, .*raw/);
+  await expect(first).toContainText(/Bananas.*Raw/);
   await expect(first.getByTitle(/^USDA Foundation Foods/)).toHaveText(
     "Generic",
   );

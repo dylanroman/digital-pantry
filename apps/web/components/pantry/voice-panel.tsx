@@ -28,6 +28,7 @@ import {
   isValidQuantity,
   toThousandths,
 } from "@/lib/decimal";
+import { distinctNames, shortName } from "@/lib/food-name";
 import {
   amountToAdd,
   matchItems,
@@ -563,7 +564,7 @@ function RemoveReview({
   const byName = useMemo(
     () =>
       [...foods].sort((a, b) =>
-        a.food.foodName.localeCompare(b.food.foodName, undefined, {
+        shortName(a.food).localeCompare(shortName(b.food), undefined, {
           sensitivity: "base",
         }),
       ),
@@ -622,7 +623,7 @@ function RemoveReview({
         (other, i) => i < index && other.include && other.foodId === row.foodId,
       )
     ) {
-      return `${item.food.foodName} is already in the list above.`;
+      return `${shortName(item.food)} is already in the list above.`;
     }
     if (row.all) return undefined;
     const amount = row.amount.trim();
@@ -647,7 +648,7 @@ function RemoveReview({
           remaining.push(row);
           continue;
         }
-        const name = item.food.foodName;
+        const name = shortName(item.food);
         const amount = row.amount.trim();
         const removeAll =
           row.all || compareQuantity(amount, item.quantity) >= 0;
@@ -746,8 +747,9 @@ function RemoveRowItem({
 }) {
   const heard = `“${row.line.heard}”`;
   const matches = new Set(row.line.candidates);
+  const names = distinctNames(foods.map((food) => food.food));
   const label = (food: PantryFood) =>
-    `${food.food.foodName} (${formatQuantity(food.quantity)} in pantry)`;
+    `${names.get(food.foodId) ?? food.food.foodName} (${formatQuantity(food.quantity)} in pantry)`;
   const amount = row.amount.trim();
   const after =
     item && !row.all && isValidQuantity(amount)
@@ -848,7 +850,7 @@ function RemoveRowItem({
               </label>
               <span>
                 {row.all || (after !== null && after <= 0n)
-                  ? `Removes ${item.food.foodName} from the pantry`
+                  ? `Removes ${shortName(item.food)} from the pantry`
                   : after !== null
                     ? `In pantry: ${formatQuantity(item.quantity)} → ${formatQuantity(fromThousandths(after))}`
                     : null}

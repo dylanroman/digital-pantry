@@ -20,6 +20,7 @@ import type { FieldErrors } from "@/lib/action-result";
 import { updatePantryFood } from "@/lib/actions/pantries";
 import type { PantryFood } from "@/lib/api/types";
 import { formatQuantity, isValidQuantity } from "@/lib/decimal";
+import { shortName } from "@/lib/food-name";
 import { MAX_NOTE_LENGTH } from "@/lib/limits";
 
 /** Edit a pantry item's quantity and note. */
@@ -86,7 +87,7 @@ function EditItemForm({
           return;
         }
         run(() => updatePantryFood(pantryId, item.foodId, changes), {
-          success: `Updated ${item.food.foodName}`,
+          success: `Updated ${shortName(item.food)}`,
           onSuccess: onClose,
           onError: (failure) =>
             setErrors(failure.fieldErrors ?? { quantity: failure.error }),
@@ -94,7 +95,7 @@ function EditItemForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>Edit {item.food.foodName}</DialogTitle>
+        <DialogTitle>Edit {shortName(item.food)}</DialogTitle>
         <DialogDescription>
           Change how much you have, or leave a note for the household.
         </DialogDescription>

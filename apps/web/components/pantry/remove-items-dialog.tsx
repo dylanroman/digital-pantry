@@ -29,6 +29,7 @@ import {
 } from "@/lib/actions/pantries";
 import type { PantryFood } from "@/lib/api/types";
 import { compareQuantity, formatQuantity } from "@/lib/decimal";
+import { shortName } from "@/lib/food-name";
 
 import { BarcodeScanner } from "./barcode-scanner";
 import { VoicePanel } from "./voice-panel";
@@ -127,7 +128,7 @@ function ScanOut({
   }
 
   function consumeOne(item: PantryFood) {
-    const name = item.food.foodName;
+    const name = shortName(item.food);
     setBusyId(item.foodId);
     // Less than one left (or none): use what's there, which removes it.
     const amount =
@@ -162,7 +163,7 @@ function ScanOut({
   function remove(item: PantryFood) {
     setBusyId(item.foodId);
     run(() => removePantryFood(pantryId, item.foodId), {
-      success: `Removed ${item.food.foodName} from ${pantryName}`,
+      success: `Removed ${shortName(item.food)} from ${pantryName}`,
       onSuccess: () =>
         setOutcomes((current) => ({
           ...current,
@@ -200,7 +201,7 @@ function ScanOut({
           >
             {items.map((item) => {
               const outcome = outcomes[item.foodId];
-              const name = item.food.foodName;
+              const name = shortName(item.food);
               const removed = outcome?.kind === "removed";
               const busy = pending && busyId === item.foodId;
               return (

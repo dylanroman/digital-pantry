@@ -17,6 +17,7 @@ import {
 import { isPrismaError, PrismaErrorCode } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { visibleFoodWhere } from "./food-access.js";
+import { foodNameWhere } from "./food-search.js";
 import type {
   CreateFoodDto,
   FoodNutrientInputDto,
@@ -65,10 +66,8 @@ export class FoodsService {
     const where: Prisma.FoodWhereInput = {
       AND: [
         visibleFoodWhere(userId),
+        foodNameWhere(query.search),
         {
-          foodName: query.search
-            ? { contains: query.search, mode: "insensitive" }
-            : undefined,
           sourceType: query.sourceType,
           userFood: query.mine ? { createdBy: userId } : undefined,
           foodBrand: query.brandId ? { brandId: query.brandId } : undefined,

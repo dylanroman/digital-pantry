@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/empty-state";
 import { useAction } from "@/hooks/use-action";
 import { deleteFood } from "@/lib/actions/foods";
 import type { FoodSummary, PaginationMeta } from "@/lib/api/types";
+import { distinctNames, shortName } from "@/lib/food-name";
 
 import { FoodDetailsDialog } from "./food-details-dialog";
 import { FoodEditorDialog } from "./food-editor-dialog";
@@ -49,6 +50,7 @@ export function FoodCatalog({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<FoodSummary | null>(null);
   const { pending, run } = useAction();
+  const names = distinctNames(foods);
 
   const pageHref = (page: number) => {
     const params = new URLSearchParams();
@@ -127,26 +129,27 @@ export function FoodCatalog({
           {foods.map((food) => {
             const mine = food.createdBy === currentUserId;
             const serving = describeServing(food);
+            const name = names.get(food.foodId) ?? food.foodName;
             return (
               <li
                 key={food.foodId}
-                className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card"
+                className="relative flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card"
               >
                 <div className="flex items-start justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setDetails(food)}
-                    className="min-w-0 rounded-sm text-left font-semibold break-words outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="min-w-0 cursor-pointer rounded-sm text-left font-semibold after:absolute after:inset-0 after:rounded-lg break-words outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    {food.foodName}
+                    {name}
                   </button>
                   {mine ? (
-                    <div className="flex shrink-0 gap-1">
+                    <div className="relative z-10 flex shrink-0 gap-1">
                       <Button
                         variant="ghost"
                         size="icon-sm"
                         onClick={() => setEditingId(food.foodId)}
-                        aria-label={`Edit ${food.foodName}`}
+                        aria-label={`Edit ${name}`}
                       >
                         <Pencil aria-hidden="true" />
                       </Button>
@@ -156,7 +159,7 @@ export function FoodCatalog({
                         className="text-destructive hover:bg-destructive-soft hover:text-destructive"
                         onClick={() => setDeleting(food)}
                         disabled={pending}
-                        aria-label={`Delete ${food.foodName}`}
+                        aria-label={`Delete ${name}`}
                       >
                         <Trash2 aria-hidden="true" />
                       </Button>
@@ -228,11 +231,7 @@ export function FoodCatalog({
         </nav>
       ) : null}
 
-      <FoodDetailsDialog
-        foodId={details?.foodId ?? null}
-        foodName={details?.foodName}
-        onClose={() => setDetails(null)}
-      />
+      <FoodDetailsDialog food={details} onClose={() => setDetails(null)} />
       <FoodEditorDialog
         open={editingId !== null}
         foodId={editingId}
@@ -242,7 +241,7 @@ export function FoodCatalog({
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => (open ? null : setDeleting(null))}
-        title={`Delete ${deleting?.foodName ?? "this food"}?`}
+        title={`Delete ${deleting ? shortName(deleting) : "this food"}?`}
         description="This deletes the food and its nutrition data. Foods that are still in a pantry can't be deleted; remove them from every pantry first."
         confirmLabel="Delete food"
         onConfirm={() => {
@@ -250,7 +249,7 @@ export function FoodCatalog({
           setDeleting(null);
           if (food)
             run(() => deleteFood(food.foodId), {
-              success: `Deleted ${food.foodName}`,
+              success: `Deleted ${shortName(food)}`,
             });
         }}
       />

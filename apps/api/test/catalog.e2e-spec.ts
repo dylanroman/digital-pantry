@@ -54,6 +54,16 @@ describe("Food catalog (e2e)", () => {
       expect(
         search.body.data.map((f: { foodName: string }) => f.foodName),
       ).toEqual(["Black Beans, Canned"]);
+      // As names are shown: any order, singular or plural.
+      const names = async (q: string) =>
+        (
+          (await get(`/foods?search=${encodeURIComponent(q)}`).expect(200)).body
+            .data as { foodName: string }[]
+        ).map((food) => food.foodName);
+      expect(await names("canned black bean")).toEqual(["Black Beans, Canned"]);
+      expect(await names("bananas")).toEqual(["Banana"]);
+      expect(await names("Beans, black")).toEqual(["Black Beans, Canned"]);
+      expect(await names("black tuna")).toEqual([]);
 
       const brand = await get(
         `/foods?brandId=${BRANDS.sunrise.brandId}`,
