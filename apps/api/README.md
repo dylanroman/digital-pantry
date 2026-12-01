@@ -380,7 +380,7 @@ Run these from `apps/api`.
 | `pnpm admin:create`          | Creates an admin login, or changes one's password. Asks for both; the password isn't shown.      |
 | `pnpm recipes:load <file>`   | Loads recipes from a Wikibooks download (see [Recipes](#recipes)).                               |
 | `pnpm db:reset`              | **Destructive.** Drops the dev database and reapplies all migrations.                            |
-| `pnpm db:generate`           | Regenerates the Prisma client (also runs on `pnpm install`).                                     |
+| `pnpm db:generate`           | Regenerates the Prisma client (also runs on `pnpm install` and `pnpm build`).                    |
 | `pnpm db:studio`             | Opens Prisma Studio.                                                                             |
 | `pnpm docs:erd`              | Re-renders `docs/erd.jpeg` from `docs/erd.mmd` (needs Docker, plus macOS `sips` or ImageMagick). |
 
