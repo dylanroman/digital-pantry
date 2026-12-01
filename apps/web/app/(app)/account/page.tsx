@@ -10,12 +10,14 @@ import type { Metadata } from "next";
 import { LogoutEverywhere } from "@/components/account/logout-everywhere";
 import { ProfileForm } from "@/components/account/profile-form";
 import { SignInMethods } from "@/components/account/sign-in-methods";
+import { ThemePicker } from "@/components/account/theme-picker";
 import { GoogleNotice } from "@/components/auth/google-notice";
 import { InstallGuide } from "@/components/install/install-guide";
 import { PageHeader } from "@/components/page-header";
 import { getCurrentUser, serverGet } from "@/lib/api/server";
 import type { SignInMethods as Methods } from "@/lib/api/types";
 import { isGoogleSignInEnabled } from "@/lib/auth/google";
+import { getTheme } from "@/lib/preferences/server";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -24,10 +26,11 @@ export default async function AccountPage({
 }: {
   searchParams: Promise<{ google?: string }>;
 }) {
-  const [{ google }, user, { data: methods }] = await Promise.all([
+  const [{ google }, user, { data: methods }, theme] = await Promise.all([
     searchParams,
     getCurrentUser(),
     serverGet<Methods>("/auth/sign-in-methods"),
+    getTheme(),
   ]);
   return (
     <>
@@ -46,6 +49,18 @@ export default async function AccountPage({
           </CardHeader>
           <CardContent>
             <ProfileForm firstName={user.firstName} lastName={user.lastName} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-xl">Appearance</CardTitle>
+            <CardDescription>
+              Light or dark, or the same as your device. Remembered in this
+              browser.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ThemePicker saved={theme} />
           </CardContent>
         </Card>
         <Card>

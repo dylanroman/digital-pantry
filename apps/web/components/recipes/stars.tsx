@@ -24,7 +24,7 @@ export function Stars({
           className="absolute inset-y-0 left-0 overflow-hidden"
           style={{ width: `${((average ?? 0) / 5) * 100}%` }}
         >
-          <Row className="text-[#c98518]" />
+          <Row className="text-chart-amber" />
         </span>
       </span>
       <span aria-hidden="true" className="text-muted-foreground">

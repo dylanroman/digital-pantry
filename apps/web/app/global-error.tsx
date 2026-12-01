@@ -7,7 +7,7 @@ export default function GlobalError({
   retry: () => void;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" style={{ colorScheme: "light dark" }}>
       <body
         style={{
           fontFamily: "system-ui, sans-serif",

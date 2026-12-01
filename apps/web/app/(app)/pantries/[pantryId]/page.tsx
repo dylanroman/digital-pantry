@@ -15,6 +15,7 @@ import type {
   PantryMember,
   Unit,
 } from "@/lib/api/types";
+import { getPantryView } from "@/lib/preferences/server";
 
 type Props = { params: Promise<{ pantryId: string }> };
 
@@ -34,19 +35,29 @@ export default async function PantryPage({ params }: Props) {
   const { data: pantry } = await serverGet<Pantry>(base);
   const isOwner = pantry.role === "OWNER";
 
-  const [user, foods, members, invites, units, brands, nutrients, categories] =
-    await Promise.all([
-      getCurrentUser(),
-      serverGetAll<PantryFood>(`${base}/foods`, { sortBy: "foodName" }),
-      serverGetAll<PantryMember>(`${base}/members`),
-      isOwner
-        ? serverGetAll<PantryInvite>(`${base}/invites`, { status: "PENDING" })
-        : Promise.resolve([]),
-      serverGetAll<Unit>("/units"),
-      serverGetAll<Brand>("/brands"),
-      serverGetAll<Nutrient>("/nutrients"),
-      serverGetAll<Category>("/categories"),
-    ]);
+  const [
+    user,
+    foods,
+    members,
+    invites,
+    units,
+    brands,
+    nutrients,
+    categories,
+    savedView,
+  ] = await Promise.all([
+    getCurrentUser(),
+    serverGetAll<PantryFood>(`${base}/foods`, { sortBy: "foodName" }),
+    serverGetAll<PantryMember>(`${base}/members`),
+    isOwner
+      ? serverGetAll<PantryInvite>(`${base}/invites`, { status: "PENDING" })
+      : Promise.resolve([]),
+    serverGetAll<Unit>("/units"),
+    serverGetAll<Brand>("/brands"),
+    serverGetAll<Nutrient>("/nutrients"),
+    serverGetAll<Category>("/categories"),
+    getPantryView(),
+  ]);
 
   return (
     <PantryDashboard
@@ -56,6 +67,7 @@ export default async function PantryPage({ params }: Props) {
       invites={invites}
       currentUserId={user.userId}
       lookups={{ units, brands, nutrients, categories }}
+      savedView={savedView}
       recommended={
         foods.length > 0 ? (
           <Suspense fallback={<Skeleton className="h-48 rounded-lg" />}>

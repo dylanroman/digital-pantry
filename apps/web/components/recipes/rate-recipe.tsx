@@ -55,7 +55,7 @@ export function RateRecipe({
                 className={cn(
                   "size-7",
                   value <= shown
-                    ? "fill-[#c98518] text-[#c98518]"
+                    ? "fill-chart-amber text-chart-amber"
                     : "fill-none text-muted-foreground",
                 )}
               />

@@ -12,8 +12,8 @@ export function PageHeader({
   eyebrow?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 space-y-1.5">
+    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="min-w-0 space-y-1.5 sm:grow sm:basis-64">
         {eyebrow ? (
           <div className="text-sm text-muted-foreground">{eyebrow}</div>
         ) : null}
@@ -25,7 +25,7 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
+        <div className="flex min-w-0 flex-wrap gap-2">{actions}</div>
       ) : null}
     </div>
   );

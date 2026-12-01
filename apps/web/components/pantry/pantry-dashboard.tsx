@@ -18,11 +18,13 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { useAction } from "@/hooks/use-action";
+import { usePreference } from "@/hooks/use-preference";
 import {
   consumePantryFood,
   removePantryFood,
   setPantryFoodQuantity,
 } from "@/lib/actions/pantries";
+import { setPantryView } from "@/lib/actions/preferences";
 import type {
   Pantry,
   PantryFood,
@@ -36,16 +38,19 @@ import {
   isLowStock,
 } from "@/lib/decimal";
 import { distinctNames, matchesWords, shortName } from "@/lib/food-name";
+import type { PantryView } from "@/lib/preferences/preferences";
 
 import { FoodDetailsDialog } from "../foods/food-details-dialog";
 import type { FoodLookups } from "../foods/food-fields";
 import { AddFoodDialog } from "./add-food-dialog";
 import { MembersPanel } from "./members-panel";
 import { PantryFoodCard } from "./pantry-food-card";
+import { PantryFoodRow } from "./pantry-food-row";
 import { PantrySettings } from "./pantry-settings";
 import { RemoveItemsDialog } from "./remove-items-dialog";
 import { EditItemDialog } from "./edit-item-dialog";
 import { SummaryCards, type FoodFilter } from "./summary-cards";
+import { ViewToggle } from "./view-toggle";
 
 type SortKey = "name-asc" | "name-desc" | "quantity-desc" | "quantity-asc";
 
@@ -56,6 +61,8 @@ type PantryDashboardProps = {
   invites: PantryInvite[];
   currentUserId: string;
   lookups: FoodLookups;
+  /** The view last chosen here. */
+  savedView: PantryView;
   /** Recipes for this pantry. */
   recommended?: ReactNode;
 };
@@ -69,6 +76,7 @@ export function PantryDashboard({
   invites,
   currentUserId,
   lookups,
+  savedView,
   recommended,
 }: PantryDashboardProps) {
   const [query, setQuery] = useState("");
@@ -79,7 +87,9 @@ export function PantryDashboard({
   const [editing, setEditing] = useState<PantryFood | null>(null);
   const [details, setDetails] = useState<PantryFood | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [view, chooseView] = usePreference(savedView, setPantryView);
   const { pending, run } = useAction();
+  const FoodItem = view === "list" ? PantryFoodRow : PantryFoodCard;
 
   const names = useMemo(
     () => distinctNames(foods.map((item) => item.food)),
@@ -279,8 +289,8 @@ export function PantryDashboard({
             />
           ) : (
             <>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="relative flex-1">
+              <div className="space-y-3">
+                <div className="relative">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -294,7 +304,7 @@ export function PantryDashboard({
                     onChange={(e) => setQuery(e.target.value)}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:flex">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
                   <NativeSelect
                     aria-label="Show"
                     value={filter}
@@ -307,13 +317,10 @@ export function PantryDashboard({
                   </NativeSelect>
                   <NativeSelect
                     aria-label="Category"
-
                     value={categoryId}
-
                     onChange={(e) => setCategoryId(e.target.value)}
                   >
                     <option value="">All categories</option>
-
                     {pantryCategories.map(([id, name]) => (
                       <option key={id} value={id}>
                         {name}
@@ -330,6 +337,7 @@ export function PantryDashboard({
                     <option value="quantity-desc">Most first</option>
                     <option value="quantity-asc">Least first</option>
                   </NativeSelect>
+                  <ViewToggle view={view} onChange={chooseView} />
                 </div>
               </div>
 
@@ -350,12 +358,16 @@ export function PantryDashboard({
                 </p>
               ) : (
                 <ul
-                  className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  className={
+                    view === "list"
+                      ? "divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-card"
+                      : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  }
                   aria-label="Foods in this pantry"
                 >
                   {visible.map((item) => (
                     <li key={item.foodId}>
-                      <PantryFoodCard
+                      <FoodItem
                         item={item}
                         name={names.get(item.foodId) ?? item.food.foodName}
                         busy={pending && busyId === item.foodId}

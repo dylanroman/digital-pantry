@@ -5,9 +5,8 @@ import { type ReactNode, useState } from "react";
 
 import { lineRuns, showLabel } from "@/lib/admin/chart";
 
-/** Checked for color blindness and contrast on white (dataviz validator). */
-export const RETURNING = "#2f7a43";
-export const NEW = "#c98518";
+export const RETURNING = "var(--color-chart-green)";
+export const NEW = "var(--color-chart-amber)";
 
 const PLOT_HEIGHT = 220;
 

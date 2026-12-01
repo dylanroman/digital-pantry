@@ -140,6 +140,13 @@ There's no service worker, so the app needs a connection and always shows the la
 
 The icon's source is [`app/icon.svg`](app/icon.svg). The PNGs in `public/icons` and `app/apple-icon.png` are rendered from it: the maskable and Apple ones without rounded corners, and the maskable one at `scale(1.1)` so it fits the circle Android may crop to.
 
+## Appearance
+
+- **Dark mode.** Account → Appearance: the device's theme (the default), light or dark. Every color in [`globals.css`](../../packages/ui/src/styles/globals.css) is `light-dark(light, dark)`, and `color-scheme` picks one, so components don't need `dark:` classes. A choice sets `data-theme` on `<html>`.
+- **Grid or list.** The buttons beside a pantry's filters. The choice applies to every pantry.
+
+Both are remembered per browser in cookies (`dp_theme`, `dp_pantry_view`; [`lib/preferences`](lib/preferences)), so the server sends pages already right and nothing flashes. They aren't deleted on logging out.
+
 ## Sign in with Google
 
 Optional. Without the settings below, the Google buttons are hidden.
@@ -178,7 +185,7 @@ How it works:
 
 [`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads small samples of USDA's Branded, Foundation and SR Legacy downloads as its local copy.
 
-The suite has 34 tests covering:
+The suite has 58 tests covering:
 
 - logging out ends the session (a copied cookie stops working), logging out everywhere, and waiting after too many wrong passwords
 - sign-up, login, logout, and the redirect back to the page you wanted
@@ -198,6 +205,7 @@ The suite has 34 tests covering:
 - recipes: recommendations, matching a pantry, adding what's missing to the grocery list (and off when it's bought), rating, and reports that hide a recipe until an admin approves it
 - the admin page: its own login and logout, that users can't open it and nothing links to it, finding, logging out and deleting a user, and the retention charts
 - short food names, and their attributes when pressed
+- the list view, on computers and small phones, and dark mode (chosen, or from the device)
 - installing: the manifest and icons load signed out, Chrome reports no installability errors, the install button, the iPhone and Android steps, and the welcome after signing up
 - the grocery list: removed and used-up foods appear, checking is saved, removing one and all, and adding a food back takes it off
 - receipts: pasting lines, matching, searching for a different food, skipping lines, quantities, adding, and the remembered match plus "In pantry: 2 → 3" on the next scan

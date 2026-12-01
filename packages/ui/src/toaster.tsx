@@ -7,7 +7,7 @@ export { toast } from "sonner";
 export function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      theme="light"
+      theme="system"
       position="top-center"
       richColors
       closeButton

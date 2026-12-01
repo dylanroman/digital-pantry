@@ -10,7 +10,7 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 export const overlayClassName =
-  "fixed inset-0 z-50 bg-foreground/40 backdrop-blur-[2px] motion-safe:data-[state=open]:animate-fade-in";
+  "fixed inset-0 z-50 bg-overlay backdrop-blur-[2px] motion-safe:data-[state=open]:animate-fade-in";
 
 export const dialogContentClassName =
   "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-overlay outline-none motion-safe:data-[state=open]:animate-dialog-in";

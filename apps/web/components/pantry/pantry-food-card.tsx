@@ -1,36 +1,20 @@
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  Info,
-  Minus,
-  PackageOpen,
-  Pencil,
-  Plus,
-  StickyNote,
-  Trash2,
-} from "lucide-react";
+import { Info, PackageOpen, Pencil, StickyNote, Trash2 } from "lucide-react";
 
-import type { PantryFood } from "@/lib/api/types";
-import { compareQuantity, formatQuantity, isLowStock } from "@/lib/decimal";
+import { isLowStock } from "@/lib/decimal";
 
 import {
   CategoryBadge,
   describeServing,
   SourceBadge,
 } from "../foods/food-meta";
-
-type PantryFoodCardProps = {
-  item: PantryFood;
-  /** Short, unless another food here has the same short name. */
-  name: string;
-  busy: boolean;
-  onIncrease: (item: PantryFood) => void;
-  onDecrease: (item: PantryFood) => void;
-  onEdit: (item: PantryFood) => void;
-  onRemove: (item: PantryFood) => void;
-  onShowDetails: (item: PantryFood) => void;
-};
+import {
+  isOut,
+  QuantityStepper,
+  type PantryFoodProps,
+} from "./quantity-stepper";
 
 export function PantryFoodCard({
   item,
@@ -41,10 +25,9 @@ export function PantryFoodCard({
   onEdit,
   onRemove,
   onShowDetails,
-}: PantryFoodCardProps) {
+}: PantryFoodProps) {
   const { food } = item;
   const low = isLowStock(item.quantity);
-  const empty = compareQuantity(item.quantity, "0") === 0;
   const headingId = `food-${item.foodId}-name`;
   const serving = describeServing(food);
 
@@ -107,50 +90,15 @@ export function PantryFoodCard({
         </div>
       </div>
 
-      <div className="relative z-10 flex items-center justify-between gap-3 rounded-md bg-muted/70 p-1.5">
-        <Button
-          variant="outline"
-          size="icon-sm"
-          onClick={() => onDecrease(item)}
-          disabled={busy}
-          aria-label={
-            empty
-              ? `Remove ${name}`
-              : low
-                ? `Use the last of ${name}`
-                : `Use 1 ${name}`
-          }
-        >
-          <Minus aria-hidden="true" />
-        </Button>
-        <button
-          type="button"
-          onClick={() => onEdit(item)}
-          disabled={busy}
-          className="group min-w-0 cursor-pointer rounded-md px-2 py-0.5 text-center outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
-          aria-label={`Quantity ${formatQuantity(item.quantity)}. Set an exact quantity for ${name}`}
-        >
-          <span
-            aria-live="polite"
-            className="font-display text-xl font-semibold tabular-nums"
-          >
-            {formatQuantity(item.quantity)}
-          </span>
-          <Pencil
-            className="ml-1.5 inline size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            aria-hidden="true"
-          />
-        </button>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          onClick={() => onIncrease(item)}
-          disabled={busy}
-          aria-label={`Add 1 ${name}`}
-        >
-          <Plus aria-hidden="true" />
-        </Button>
-      </div>
+      <QuantityStepper
+        className="relative z-10 gap-3 bg-muted/70 p-1.5"
+        item={item}
+        name={name}
+        busy={busy}
+        onIncrease={onIncrease}
+        onDecrease={onDecrease}
+        onEdit={onEdit}
+      />
 
       <div className="mt-auto space-y-2 text-sm text-muted-foreground">
         {item.notes ? (
@@ -169,7 +117,7 @@ export function PantryFoodCard({
         {low ? (
           <Badge variant="clay">
             <PackageOpen aria-hidden="true" />
-            {empty ? "Out of stock" : "Low stock"}
+            {isOut(item) ? "Out of stock" : "Low stock"}
           </Badge>
         ) : null}
       </div>

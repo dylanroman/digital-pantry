@@ -229,13 +229,13 @@ function CohortCard({ data }: { data: AdminRetention }) {
                           ? undefined
                           : `${retained} of ${cohort.size} users`
                       }
-                      // One hue, darker for more; the number is always
+                      // One hue, stronger for more; the number is always
                       // readable on it, so it stops at 70%.
                       style={
                         share === null
                           ? undefined
                           : {
-                              background: `color-mix(in srgb, #2f7a43 ${share * 0.7}%, var(--color-muted))`,
+                              background: `color-mix(in srgb, var(--color-chart-green) ${share * 0.7}%, var(--color-muted))`,
                             }
                       }
                     >
