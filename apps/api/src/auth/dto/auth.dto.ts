@@ -9,12 +9,12 @@ import {
 } from "class-validator";
 
 import { normalizeEmail, trimString } from "../../common/utils/normalize.js";
-
-export const PASSWORD_MIN_LENGTH = 12;
-/** Upper bound protects the hashing endpoint from very large inputs. */
-export const PASSWORD_MAX_LENGTH = 128;
-export const PASSWORD_RULES =
-  "Password must be 12-128 characters and include an uppercase letter, a lowercase letter, a number, and a symbol";
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_RULES,
+  PASSWORD_STRENGTH,
+} from "../password-policy.js";
 
 const normalizeEmailValue = ({ value }: { value: unknown }): unknown =>
   typeof value === "string" ? normalizeEmail(value) : value;
@@ -38,16 +38,7 @@ export class RegisterDto {
   })
   @IsString()
   @MaxLength(PASSWORD_MAX_LENGTH, { message: PASSWORD_RULES })
-  @IsStrongPassword(
-    {
-      minLength: PASSWORD_MIN_LENGTH,
-      minLowercase: 1,
-      minUppercase: 1,
-      minNumbers: 1,
-      minSymbols: 1,
-    },
-    { message: PASSWORD_RULES },
-  )
+  @IsStrongPassword(PASSWORD_STRENGTH, { message: PASSWORD_RULES })
   password: string;
 
   @ApiProperty({ example: "Ada", maxLength: 100 })
@@ -89,15 +80,6 @@ export class SetPasswordDto {
   })
   @IsString()
   @MaxLength(PASSWORD_MAX_LENGTH, { message: PASSWORD_RULES })
-  @IsStrongPassword(
-    {
-      minLength: PASSWORD_MIN_LENGTH,
-      minLowercase: 1,
-      minUppercase: 1,
-      minNumbers: 1,
-      minSymbols: 1,
-    },
-    { message: PASSWORD_RULES },
-  )
+  @IsStrongPassword(PASSWORD_STRENGTH, { message: PASSWORD_RULES })
   password: string;
 }

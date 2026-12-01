@@ -10,6 +10,7 @@ import { isUUID } from "class-validator";
 
 import type { AuthenticatedRequest } from "../common/decorators/current-user.decorator.js";
 import { IS_PUBLIC_KEY } from "../common/decorators/public.decorator.js";
+import { ActivityService } from "./activity.service.js";
 import { AccessTokenPayload } from "./jwt-payload.js";
 import { SessionsService } from "./sessions.service.js";
 
@@ -24,6 +25,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly sessions: SessionsService,
+    private readonly activity: ActivityService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -54,6 +56,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     request.user = { userId, sessionId };
+    await this.activity.record(userId);
     return true;
   }
 }

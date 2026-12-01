@@ -43,6 +43,14 @@ describe("getProxyRedirect", () => {
     expect(getProxyRedirect("/signup", "", true)).toBe("/pantries");
   });
 
+  it("leaves the admin pages to their own login", () => {
+    for (const hasSession of [true, false]) {
+      expect(getProxyRedirect("/admin", "", hasSession)).toBeNull();
+      expect(getProxyRedirect("/admin/login", "", hasSession)).toBeNull();
+    }
+    expect(getProxyRedirect("/administrator", "", false)).toContain("/login");
+  });
+
   it("lets requests through otherwise", () => {
     expect(getProxyRedirect("/login", "", false)).toBeNull();
     expect(getProxyRedirect("/auth/expired", "", false)).toBeNull();

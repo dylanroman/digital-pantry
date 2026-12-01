@@ -5,6 +5,7 @@ import { JwtModule } from "@nestjs/jwt";
 
 import { EnvironmentVariables } from "../config/env.validation.js";
 import { UsersModule } from "../users/users.module.js";
+import { ActivityService } from "./activity.service.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import { GoogleAuthController } from "./google/google-auth.controller.js";
@@ -44,9 +45,10 @@ import { SessionsService } from "./sessions.service.js";
     PasswordService,
     LoginAttemptsService,
     SessionsService,
+    ActivityService,
     JwtAuthGuard,
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
   ],
-  exports: [PasswordService],
+  exports: [JwtModule, LoginAttemptsService, PasswordService, SessionsService],
 })
 export class AuthModule {}

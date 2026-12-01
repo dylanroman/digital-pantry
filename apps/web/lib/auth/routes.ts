@@ -6,6 +6,9 @@ export const HOME_PATH = "/pantries";
 export const ACCOUNT_PATH = "/account";
 /** Confirm an existing account's password to link Google. */
 export const LINK_GOOGLE_PATH = "/link-google";
+/** Not linked from anywhere, and not part of the users' login. */
+export const ADMIN_PATH = "/admin";
+export const ADMIN_LOGIN_PATH = "/admin/login";
 export const SESSION_COOKIE = "dp_session";
 
 const AUTH_PAGES = new Set([LOGIN_PATH, SIGNUP_PATH, LINK_GOOGLE_PATH]);
@@ -48,6 +51,10 @@ export function getProxyRedirect(
   hasSession: boolean,
 ): string | null {
   if (pathname === "/") return hasSession ? HOME_PATH : LOGIN_PATH;
+  // Admin pages check the admin login themselves.
+  if (pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`)) {
+    return null;
+  }
   if (hasSession && isAuthPage(pathname)) return HOME_PATH;
   if (!hasSession && !isPublicPath(pathname)) {
     return `${LOGIN_PATH}?next=${encodeURIComponent(pathname + search)}`;

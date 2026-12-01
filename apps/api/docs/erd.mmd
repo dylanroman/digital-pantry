@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v11): source of truth for the database design.
+    %% Digital Pantry ERD (v13): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -30,6 +30,8 @@ erDiagram
     %% v10: GroceryItem, a pantry's grocery list: foods taken out of it.
     %% v11: UserSession, logins that can be ended, and RateLimitWindow, request
     %%   counts shared by every API instance (not related to other entities).
+    %% v12: Admin and AdminSession, logins for the admin page. Not users.
+    %% v13: UserActiveDay, the days each user used the app (for retention).
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -51,6 +53,24 @@ erDiagram
         uuid session_id PK
         uuid user_id FK
         timestamp created_at
+        timestamp expires_at
+    }
+
+    UserActiveDay {
+        uuid user_id PK, FK
+        date active_on PK
+    }
+
+    Admin {
+        uuid admin_id PK
+        string email UK
+        string password_hash "argon2id"
+        timestamp created_at
+    }
+
+    AdminSession {
+        uuid session_id PK
+        uuid admin_id FK
         timestamp expires_at
     }
 
@@ -221,6 +241,8 @@ erDiagram
     User ||--|| UserAuth : "authenticates with"
     UserAuth ||--o| UserPassword : "has password (optional)"
     User ||--o{ UserOAuthAccount : "signs in with (Google)"
+    Admin ||--o{ AdminSession : "is logged in with"
+    User ||--o{ UserActiveDay : "was active on"
     User ||--o{ UserSession : "is logged in with"
     User ||--o{ Pantry : "owns (owner_id)"
     User ||--o{ PantryMember : "is member"

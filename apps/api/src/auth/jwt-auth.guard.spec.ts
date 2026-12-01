@@ -2,6 +2,7 @@ import { ExecutionContext, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 
+import { ActivityService } from "./activity.service.js";
 import { extractBearerToken, JwtAuthGuard } from "./jwt-auth.guard.js";
 import { SessionsService } from "./sessions.service.js";
 
@@ -24,12 +25,14 @@ function setup({ isPublic = false } = {}) {
   const reflector = { getAllAndOverride: jest.fn().mockReturnValue(isPublic) };
   const jwt = { verifyAsync: jest.fn() };
   const sessions = { isActive: jest.fn() };
+  const activity = { record: jest.fn().mockResolvedValue(undefined) };
   const guard = new JwtAuthGuard(
     reflector as unknown as Reflector,
     jwt as unknown as JwtService,
     sessions as unknown as SessionsService,
+    activity as unknown as ActivityService,
   );
-  return { guard, jwt, sessions };
+  return { guard, jwt, sessions, activity };
 }
 
 describe("JwtAuthGuard", () => {
@@ -71,7 +74,7 @@ describe("JwtAuthGuard", () => {
   });
 
   it("rejects tokens whose session has ended", async () => {
-    const { guard, jwt, sessions } = setup();
+    const { guard, jwt, sessions, activity } = setup();
     jwt.verifyAsync.mockResolvedValue({ sub: USER_ID, sid: SESSION_ID });
     sessions.isActive.mockResolvedValue(false);
     await expect(
@@ -79,10 +82,11 @@ describe("JwtAuthGuard", () => {
     ).rejects.toThrow(
       new UnauthorizedException("Invalid or expired access token"),
     );
+    expect(activity.record).not.toHaveBeenCalled();
   });
 
   it("attaches the user and session to the request", async () => {
-    const { guard, jwt, sessions } = setup();
+    const { guard, jwt, sessions, activity } = setup();
     jwt.verifyAsync.mockResolvedValue({ sub: USER_ID, sid: SESSION_ID });
     sessions.isActive.mockResolvedValue(true);
     const { ctx, request } = context({ authorization: "Bearer good.token" });
@@ -90,6 +94,7 @@ describe("JwtAuthGuard", () => {
     expect(jwt.verifyAsync).toHaveBeenCalledWith("good.token");
     expect(sessions.isActive).toHaveBeenCalledWith(SESSION_ID, USER_ID);
     expect(request.user).toEqual({ userId: USER_ID, sessionId: SESSION_ID });
+    expect(activity.record).toHaveBeenCalledWith(USER_ID);
   });
 });
 

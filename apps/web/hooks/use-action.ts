@@ -4,6 +4,7 @@ import { toast } from "@repo/ui/toaster";
 import { useTransition } from "react";
 
 import type { ActionResult } from "@/lib/action-result";
+import { isRedirect } from "@/lib/is-redirect";
 
 type Failure = Extract<ActionResult<unknown>, { ok: false }>;
 
@@ -50,15 +51,4 @@ export function useAction() {
   }
 
   return { pending, run };
-}
-
-/** Next.js redirects (e.g. an expired session) are thrown and must propagate. */
-export function isRedirect(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "digest" in error &&
-    typeof (error as { digest?: unknown }).digest === "string" &&
-    (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
-  );
 }

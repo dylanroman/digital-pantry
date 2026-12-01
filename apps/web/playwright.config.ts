@@ -18,7 +18,7 @@ const WEB_API_SECRET = "web-e2e-api-secret-that-is-at-least-32-chars";
 
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
-const DATABASE_URL =
+export const DATABASE_URL =
   process.env.WEB_E2E_DATABASE_URL ??
   "postgresql://pantry:pantry@localhost:5433/digital_pantry_web_e2e_test?schema=public";
 

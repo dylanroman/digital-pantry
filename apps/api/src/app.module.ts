@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 
+import { AdminModule } from "./admin/admin.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { CatalogModule } from "./catalog/catalog.module.js";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
@@ -39,6 +40,7 @@ type Config = ConfigService<EnvironmentVariables, true>;
     RateLimitModule,
     PrismaModule,
     AuthModule,
+    AdminModule,
     UsersModule,
     PantriesModule,
     CatalogModule,

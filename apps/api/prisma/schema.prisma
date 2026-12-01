@@ -106,6 +106,44 @@ model UserSession {
   @@map("user_session")
 }
 
+/// UserActiveDay: a day (UTC) the user used the app, for retention charts.
+/// Nothing about what they did.
+model UserActiveDay {
+  userId   String   @map("user_id") @db.Uuid
+  activeOn DateTime @map("active_on") @db.Date
+
+  user User @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([userId, activeOn])
+  @@index([activeOn])
+  @@map("user_active_day")
+}
+
+/// Admin: a login for the admin page. Admins aren't users; they're created
+/// with `pnpm admin:create`, never through the API.
+model Admin {
+  adminId      String   @id @default(dbgenerated("gen_random_uuid()")) @map("admin_id") @db.Uuid
+  email        String   @unique @map("email")
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sessions AdminSession[]
+
+  @@map("admin")
+}
+
+/// AdminSession: an admin login that hasn't been ended.
+model AdminSession {
+  sessionId String   @id @default(dbgenerated("gen_random_uuid()")) @map("session_id") @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  admin Admin @relation(fields: [adminId], references: [adminId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([adminId])
+  @@map("admin_session")
+}
+
 /// RateLimitWindow: requests counted against a limit until resets_at, shared
 /// by every API instance. window_key is a keyed hash of the route and client.
 model RateLimitWindow {
@@ -133,6 +171,7 @@ model User {
   createdFoods    UserFood[]
   receiptMatches  ReceiptLineMatch[]
   sessions        UserSession[]
+  activeDays      UserActiveDay[]
 
   @@map("user")
 }

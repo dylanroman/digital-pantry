@@ -61,7 +61,10 @@ The ERD source is [`docs/erd.mmd`](docs/erd.mmd) (Mermaid). It is the source of 
 | `PantryFoodNote`     | `pantry_food_note`     | PK **and** FK (`pantry_id`, `food_id`) → `pantry_food`, `note` (CHECK 1–500 characters)                                                                                               | optional note on a pantry item (1 : 0..1)                                                              |
 | `GroceryItem`        | `grocery_item`         | PK (`pantry_id`, `food_id`), FK → `pantry`, FK → `food`, `checked` (default `false`)                                                                                                  | a pantry's grocery list: foods taken out of it                                                         |
 | `UserSession`        | `user_session`         | PK `session_id`, FK `user_id` → `user`, `created_at`, `expires_at`                                                                                                                    | a login that hasn't been ended                                                                         |
+| `UserActiveDay`      | `user_active_day`      | PK (`user_id`, `active_on`), FK `user_id` → `user`                                                                                                                                    | a day (UTC) the user used the app                                                                      |
 | `RateLimitWindow`    | `rate_limit_window`    | PK `window_key` (keyed hash), `request_count`, `resets_at`                                                                                                                            | requests counted against a limit; not related to other tables                                          |
+| `Admin`              | `admin`                | PK `admin_id`, unique `email`, `password_hash`, `created_at`                                                                                                                          | a login for the admin page; not a user                                                                 |
+| `AdminSession`       | `admin_session`        | PK `session_id`, FK `admin_id` → `admin`, `expires_at`                                                                                                                                | an admin login that hasn't been ended                                                                  |
 | `ServingSize`        | `serving_size`         | PK **and** FK `food_id` → `food`, `amount DECIMAL(10,3)` (CHECK > 0), FK `unit_id` → `unit`                                                                                           | optional serving size (1 : 0..1)                                                                       |
 | `FoodBarcode`        | `food_barcode`         | PK **and** FK `food_id` → `food`, `gtin` (CHECK: 14 digits, indexed)                                                                                                                  | optional barcode (1 : 0..1), set when a branded USDA food is imported                                  |
 | `FoodCategory`       | `food_category`        | PK **and** FK `food_id` → `food`, FK `category_id` → `category`                                                                                                                       | optional USDA category (1 : 0..1)                                                                      |
@@ -128,6 +131,8 @@ The schema is in **3NF, and in fact BCNF**: in every table, every determinant is
 | v9      | Sign in with Google: the password moves to `UserPassword` (1 : 0..1), linked Google accounts in `UserOAuthAccount`                            | `20261115150000_google_sign_in`                                    |
 | v10     | The grocery list (`GroceryItem`): foods taken out of a pantry                                                                                 | `20261130120000_grocery_list`                                      |
 | v11     | Login sessions (`UserSession`) and shared request counts (`RateLimitWindow`)                                                                  | `20261130190000_sessions_and_rate_limits`                          |
+| v12     | Admin logins (`Admin`, `AdminSession`), separate from users                                                                                   | `20261130230000_admin`                                             |
+| v13     | The days users were active (`UserActiveDay`), for retention charts                                                                            | `20261201100000_user_activity`                                     |
 
 Each migration copies existing data into the new structure before dropping old columns.
 
@@ -144,6 +149,8 @@ Each migration copies existing data into the new structure before dropping old c
 | `pantry_food_note → pantry_food`                                                          | CASCADE       | A note goes with its pantry item (removing the food, or deleting the pantry)                                                              |
 | `grocery_item → pantry`, `grocery_item → food`                                            | CASCADE       | The list goes with its pantry; a deleted custom food comes off the lists                                                                  |
 | `user_session → user`                                                                     | CASCADE       | Deleting a user ends their sessions                                                                                                       |
+| `user_active_day → user`                                                                  | CASCADE       | Deleting a user deletes their activity                                                                                                    |
+| `admin_session → admin`                                                                   | CASCADE       | Deleting an admin ends their sessions                                                                                                     |
 | `food_category.category_id → category`                                                    | **RESTRICT**  | Categories in use can't be deleted                                                                                                        |
 | `user_food.created_by → user`                                                             | CASCADE       | A user's foods go with them (the trigger then deletes the `food`). If one is still in someone else's pantry, deleting the user is refused |
 | `food_brand.brand_id`, `serving_size.unit_id`, `nutrient.unit_id`                         | **RESTRICT**  | Catalog rows in use can't be deleted                                                                                                      |
@@ -362,6 +369,7 @@ Run these from `apps/api`.
 | `pnpm db:migrate:deploy`     | Applies pending migrations (`prisma migrate deploy`). Use this in CI and production.             |
 | `pnpm db:migrate --name <x>` | After editing `schema.prisma`: creates and applies a new migration (`prisma migrate dev`).       |
 | `pnpm db:migrate:status`     | Shows which migrations are applied.                                                              |
+| `pnpm admin:create`          | Creates an admin login, or changes one's password. Asks for both; the password isn't shown.      |
 | `pnpm db:reset`              | **Destructive.** Drops the dev database and reapplies all migrations.                            |
 | `pnpm db:generate`           | Regenerates the Prisma client (also runs on `pnpm install`).                                     |
 | `pnpm db:studio`             | Opens Prisma Studio.                                                                             |
@@ -381,6 +389,8 @@ Migrations in [`prisma/migrations`](prisma/migrations):
 10. `20261115150000_google_sign_in`: ERD v9. Creates `user_password`, copies every `user_auth.password_hash` into it, then drops that column; creates the `auth_provider` enum and `user_oauth_account`, with CHECKs.
 11. `20261130120000_grocery_list`: ERD v10. Creates `grocery_item` (empty; foods removed before it aren't listed).
 12. `20261130190000_sessions_and_rate_limits`: ERD v11. Creates `user_session` and `rate_limit_window` (both empty, so everyone logs in again after the deployment).
+13. `20261130230000_admin`: ERD v12. Creates `admin` and `admin_session` (empty; add an admin with `pnpm admin:create`).
+14. `20261201100000_user_activity`: ERD v13. Creates `user_active_day` (empty; earlier use wasn't recorded).
 
 ---
 
@@ -485,6 +495,7 @@ pnpm turbo run dev --filter=api
 - JWT signed with **HS256** using `JWT_SECRET`. The claims are `sub` (user id), `sid` (session id), `iat`, `exp`, `iss` and `aud`. The server checks `iss`, `aud`, `exp`, the signature and the algorithm on every request.
 - A **global guard** protects every route except those marked `@Public()`: `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `POST /auth/google/link-with-password` and `GET /health`.
 - **Sessions.** Every login creates a `user_session` row, and the guard checks on each request that the token's session still exists, so logging out (`POST /auth/logout`), logging out everywhere (`POST /auth/logout-all`) and deleting a user stop tokens immediately. A user's expired sessions are deleted at their next login. Tokens issued before sessions existed are rejected.
+- **Activity.** Each user's first request of a day (UTC) is recorded in `user_active_day`, for the admin page's retention charts. Only the date is kept, and a failure to record it never fails the request.
 - **No refresh tokens.** A session lasts as long as its token (`JWT_EXPIRES_IN_SECONDS`); then the user logs in again. To end every session of every user, rotate `JWT_SECRET`.
 - Clients should keep tokens in memory or secure storage. The API never puts tokens in cookies or URLs, and they never appear in logs.
 
@@ -518,6 +529,22 @@ The `linkToken` is a JWT signed with `JWT_SECRET` like access tokens, but with i
 ### Email
 
 Emails are trimmed, Unicode NFKC-normalized and lowercased before storage and lookup, so `" Ada@Example.COM "` and `ada@example.com` are the same account. The `user_auth.email` unique index blocks duplicates; a duplicate registration returns `409`.
+
+### Admins
+
+The admin page's endpoints (`/admin/*`) need an **admin's** token. Admins have their own table (`admin`), sessions and token audience, so users' tokens don't work there and admins' don't work anywhere else. They're created with `pnpm admin:create`, never through the API, and aren't in the Swagger docs. Logins last an hour and have the same rate limits as users'.
+
+| Endpoint                           | What it does                                                                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /admin/login`                | `{ email, password }` → `{ accessToken, expiresIn, email }`                                                                               |
+| `POST /admin/logout`               | `204`: ends the admin's session                                                                                                           |
+| `GET /admin/stats`                 | Totals: users, new users (7 days), logged-in users, pantries, custom foods                                                                |
+| `GET /admin/retention`             | `period=week` (default) or `day`: active users per period, the share back in each period after joining, and the same by when users joined |
+| `GET /admin/users`                 | Users, newest first. `search` (name or email), `page`, `pageSize`                                                                         |
+| `POST /admin/users/:userId/logout` | `204`: ends the user's sessions                                                                                                           |
+| `DELETE /admin/users/:userId`      | `204`: deletes the account, the pantries it owns and its foods. `409 USER_FOODS_IN_USE` while its foods are in other people's pantries    |
+
+Logging out and deleting users is written to the log with the admin's id.
 
 ### Rate limiting
 

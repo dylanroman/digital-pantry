@@ -19,6 +19,7 @@ The Next.js front end for the [Digital Pantry API](../api/README.md). It's a sep
 | Members (owner)  | Invite by email, revoke pending invites, remove members, rename or delete the pantry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Members (member) | See who's in the pantry, manage its foods, leave the pantry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Foods            | Browse and search the catalog (all, created by me, USDA), filtered by USDA category. Create, edit (including category and nutrients) and delete your custom foods.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Admin            | `/admin`, which nothing links to: totals, a searchable list of users, and logging out or deleting a user; and retention charts. It has its own login (see [Admin page](#admin-page)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Categories are USDA FoodData Central's branded-food categories, loaded by the API; you can't make up your own. Pantry items have no expiration dates.
 
@@ -46,6 +47,7 @@ Browser ──(HTML / Server Actions)──▶ Next.js server ──(fetch + Bea
 ```
 apps/web/
 ├── app/
+│   ├── admin/                          Admin page and its login
 │   ├── (auth)/login, (auth)/signup     Auth pages
 │   ├── (app)/                          Signed-in area (header + nav)
 │   │   ├── pantries/                   Pantry list, invites
@@ -114,6 +116,19 @@ Voice input uses the browser's built-in [Web Speech API](https://developer.mozil
 
 Tips for good receipt photos: lay the receipt flat, use even light, fill the frame with the item lines, and take two photos of a long receipt. If a line is misread, fix it under **Receipt text** and choose **Match again**.
 
+## Admin page
+
+Open `/admin` by typing the address. Admin logins are separate from user accounts and are created from the command line, which asks for the email and password without showing it:
+
+```sh
+pnpm --filter api admin:create                            # the local database
+DATABASE_URL="$NEON_URL" pnpm --filter api admin:create   # another one
+```
+
+Run it again with the same email to change the password (that also logs the admin out everywhere). Admin logins last an hour, in their own httpOnly, `SameSite=Strict` cookie that's only sent to `/admin`. Not linking to the page only keeps it out of the way; the login is what protects it. Admins see accounts and totals, not what's in people's pantries.
+
+**Retention** (`/admin/retention`) charts, by week or day: the share of users who come back in each period after joining, active users (new and returning), and a table by when people joined. A period counts for a user only once it's over, and only if use was already being recorded, so nothing from before that looks like users leaving. The API records the days each user is active (UTC), not what they do. The charts are plain HTML and SVG ([`components/admin/charts.tsx`](components/admin/charts.tsx)).
+
 ## Installing as an app
 
 The site is a Progressive Web App: [`app/manifest.ts`](app/manifest.ts) and the icons let browsers install it from HTTPS (or `localhost`). **Account → Install the app** shows an **Install app** button where the browser offers a prompt (Chrome, Edge and other Chromium browsers), and instructions elsewhere (on iPhone: Share → Add to Home Screen). `proxy.ts` leaves the manifest public, because browsers fetch it without cookies.
@@ -177,6 +192,7 @@ The suite has 34 tests covering:
 - scanning a package to use one, then scanning it again (without the leading zero) to remove it
 - adding by voice with a fake speech recognizer (an item already in the pantry is topped up, new ones come from the catalog and USDA)
 - removing by voice with a fake speech recognizer (several items and amounts, and a blocked microphone), and typing instead when the browser has no voice input (in Add food, which points to Remove items), choosing a match by hand and changing amounts
+- the admin page: its own login and logout, that users can't open it and nothing links to it, finding, logging out and deleting a user, and the retention charts
 - installing: the manifest and icons load signed out, Chrome reports no installability errors, the Install app button, and the iPhone instructions
 - the grocery list: removed and used-up foods appear, checking is saved, removing one and all, and adding a food back takes it off
 - receipts: pasting lines, matching, searching for a different food, skipping lines, quantities, adding, and the remembered match plus "In pantry: 2 → 3" on the next scan

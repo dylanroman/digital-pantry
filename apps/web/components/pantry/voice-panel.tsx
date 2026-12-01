@@ -11,7 +11,8 @@ import { CircleAlert, Loader2, Mic, Search, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { isGenericUsda } from "@/components/foods/food-meta";
-import { isRedirect, useAction } from "@/hooks/use-action";
+import { useAction } from "@/hooks/use-action";
+import { isRedirect } from "@/lib/is-redirect";
 import {
   addPantryFoodsBulk,
   type BulkItemInput,

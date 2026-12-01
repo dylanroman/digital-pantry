@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from "class-validator";
 
 import { AuthResponseDto } from "../../dto/auth-response.dto.js";
-import { PASSWORD_MAX_LENGTH } from "../../dto/auth.dto.js";
+import { PASSWORD_MAX_LENGTH } from "../../password-policy.js";
 
 export class GoogleIdTokenDto {
   @ApiProperty({

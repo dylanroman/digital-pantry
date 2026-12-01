@@ -42,6 +42,45 @@ export interface AuthResponse {
   user: UserProfile;
 }
 
+export interface AdminLoginResponse {
+  accessToken: string;
+  expiresIn: number;
+  email: string;
+}
+
+export interface AdminStats {
+  /** The admin's own. */
+  email: string;
+  users: number;
+  newUsers: number;
+  loggedInUsers: number;
+  pantries: number;
+  customFoods: number;
+}
+
+export interface AdminRetention {
+  period: "day" | "week";
+  /** The first day use was recorded; null before that. */
+  trackedSince: string | null;
+  /** Oldest first; the last isn't over yet. */
+  active: { start: string; newUsers: number; returningUsers: number }[];
+  curve: { period: number; eligible: number; retained: number }[];
+  /** By when they joined, newest first; null where it's too soon or unknown. */
+  cohorts: { start: string; size: number; retained: (number | null)[] }[];
+}
+
+export interface AdminUser {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  createdAt: string;
+  password: boolean;
+  google: boolean;
+  ownedPantries: number;
+  activeSessions: number;
+}
+
 export interface GoogleSignInResponse {
   status: "SIGNED_IN" | "ACCOUNT_CREATED" | "LINK_REQUIRED";
   email: string;
