@@ -150,7 +150,10 @@ test("the retention charts", async ({ page, user }) => {
   await logIn(page, email);
   await page.getByRole("link", { name: "Retention" }).click();
   await expect(
-    page.getByRole("heading", { name: "Users who keep coming back" }),
+    page.getByRole("heading", { name: "Weekly retention" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Daily retention" }),
   ).toBeVisible();
 
   // Pointing at a bar and focusing it both show its numbers.
@@ -163,11 +166,17 @@ test("the retention charts", async ({ page, user }) => {
   await thisWeek.hover();
   await expect(page.getByText(/^Week of .* \(so far\)$/).first()).toBeVisible();
 
-  await page.getByRole("link", { name: "Daily" }).click();
-  await expect(page).toHaveURL(/period=day$/);
+  // Daily is on the same page.
+  const today = page
+    .getByRole("list", { name: "Active users per day" })
+    .getByRole("listitem")
+    .last();
+  await expect(today).toHaveAttribute(
+    "aria-label",
+    /\(so far\): [1-9]\d* new, \d+ returning$/,
+  );
+  await page.getByText("Show as a table").last().click();
   await expect(
-    page.getByRole("list", { name: "Active users per day" }),
+    page.getByRole("columnheader", { name: "Total" }).last(),
   ).toBeVisible();
-  await page.getByText("Show as a table").click();
-  await expect(page.getByRole("columnheader", { name: "Total" })).toBeVisible();
 });

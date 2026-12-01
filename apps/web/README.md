@@ -127,7 +127,7 @@ DATABASE_URL="$NEON_URL" pnpm --filter api admin:create   # another one
 
 Run it again with the same email to change the password (that also logs the admin out everywhere). Admin logins last an hour, in their own httpOnly, `SameSite=Strict` cookie that's only sent to `/admin`. Not linking to the page only keeps it out of the way; the login is what protects it. Admins see accounts and totals, not what's in people's pantries.
 
-**Retention** (`/admin/retention`) charts, by week or day: the share of users who come back in each period after joining, active users (new and returning), and a table by when people joined. A period counts for a user only once it's over, and only if use was already being recorded, so nothing from before that looks like users leaving. The API records the days each user is active (UTC), not what they do. The charts are plain HTML and SVG ([`components/admin/charts.tsx`](components/admin/charts.tsx)).
+**Retention** (`/admin/retention`) charts, by week and by day side by side: the share of users who come back in each period after joining, active users (new and returning), and a table by when people joined. A period counts for a user only once it's over, and only if use was already being recorded, so nothing from before that looks like users leaving. The API records the days each user is active (UTC), not what they do. The charts are plain HTML and SVG ([`components/admin/charts.tsx`](components/admin/charts.tsx)).
 
 ## Installing as an app
 
