@@ -1,32 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
-
-import type { Page } from "@playwright/test";
-
-import { DATABASE_URL } from "../playwright.config";
+import { createAdmin, logInAsAdmin as logIn } from "./admin";
 import { createUser, expect, signIn, test } from "./fixtures";
-
-const ADMIN_PASSWORD = "Admin-Horse-4242";
-
-/** Runs the real command, answering its questions. */
-function createAdmin() {
-  const email = `admin-${randomUUID()}@example.com`;
-  const result = spawnSync("pnpm", ["admin:create"], {
-    cwd: fileURLToPath(new URL("../../api", import.meta.url)),
-    env: { ...process.env, DATABASE_URL },
-    input: `${email}\n${ADMIN_PASSWORD}\n${ADMIN_PASSWORD}\n`,
-    encoding: "utf8",
-  });
-  expect(result.stdout).toContain(`Created the admin ${email}`);
-  return email;
-}
-
-async function logIn(page: Page, email: string, password = ADMIN_PASSWORD) {
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Log in" }).click();
-}
 
 test("the admin page has its own login", async ({ page }) => {
   const email = createAdmin();

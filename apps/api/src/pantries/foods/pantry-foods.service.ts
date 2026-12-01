@@ -27,6 +27,7 @@ import {
   takeOffGroceryList,
 } from "../groceries/groceries.service.js";
 import { PantryAccessService } from "../pantry-access.service.js";
+import { IngredientsService } from "../../recipes/ingredients.service.js";
 import { receiptLineKey } from "../../receipts/receipt-text.js";
 import {
   AddPantryFoodDto,
@@ -72,6 +73,7 @@ export class PantryFoodsService {
     private readonly prisma: PrismaService,
     private readonly access: PantryAccessService,
     private readonly usdaFoods: UsdaFoodsService,
+    private readonly ingredients: IngredientsService,
   ) {}
 
   async list(
@@ -197,6 +199,7 @@ export class PantryFoodsService {
           include: INCLUDE_FOOD,
         });
         await takeOffGroceryList(tx, pantryId, [foodId]);
+        await this.ingredients.takeOffGroceryList(tx, pantryId, [foodId]);
         return created;
       });
       return toPantryFoodDto(row);
@@ -283,6 +286,7 @@ export class PantryFoodsService {
           });
         }
         await takeOffGroceryList(tx, pantryId, foodIds);
+        await this.ingredients.takeOffGroceryList(tx, pantryId, foodIds);
         for (const [lineKey, foodId] of remembered) {
           await tx.receiptLineMatch.upsert({
             where: { userId_lineKey: { userId, lineKey } },

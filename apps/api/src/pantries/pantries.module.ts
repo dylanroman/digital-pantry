@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 
 import { CatalogModule } from "../catalog/catalog.module.js";
+import { IngredientsModule } from "../recipes/ingredients.module.js";
 
 import { PantryFoodsController } from "./foods/pantry-foods.controller.js";
 import { PantryFoodsService } from "./foods/pantry-foods.service.js";
@@ -16,7 +17,7 @@ import { PantriesService } from "./pantries.service.js";
 import { PantryAccessService } from "./pantry-access.service.js";
 
 @Module({
-  imports: [CatalogModule],
+  imports: [CatalogModule, IngredientsModule],
   controllers: [
     PantriesController,
     PantryMembersController,
@@ -33,5 +34,6 @@ import { PantryAccessService } from "./pantry-access.service.js";
     PantryFoodsService,
     GroceriesService,
   ],
+  exports: [PantryAccessService],
 })
 export class PantriesModule {}

@@ -1,0 +1,356 @@
+<mediawiki>
+  <page>
+    <title>Biology</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>11</id>
+      <text xml:space="preserve">Not the Cookbook</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Egg</title>
+    <ns>102</ns>
+    <id>100</id>
+    <revision>
+      <id>1000</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Milk</title>
+    <ns>102</ns>
+    <id>101</id>
+    <revision>
+      <id>1001</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Flour</title>
+    <ns>102</ns>
+    <id>102</id>
+    <revision>
+      <id>1002</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Butter</title>
+    <ns>102</ns>
+    <id>103</id>
+    <revision>
+      <id>1003</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Sugar</title>
+    <ns>102</ns>
+    <id>104</id>
+    <revision>
+      <id>1004</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Salt</title>
+    <ns>102</ns>
+    <id>105</id>
+    <revision>
+      <id>1005</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Tomato</title>
+    <ns>102</ns>
+    <id>106</id>
+    <revision>
+      <id>1006</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Onion</title>
+    <ns>102</ns>
+    <id>107</id>
+    <revision>
+      <id>1007</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Cheddar Cheese</title>
+    <ns>102</ns>
+    <id>108</id>
+    <revision>
+      <id>1008</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Cheese</title>
+    <ns>102</ns>
+    <id>109</id>
+    <revision>
+      <id>1009</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Pasta</title>
+    <ns>102</ns>
+    <id>110</id>
+    <revision>
+      <id>1010</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Chicken</title>
+    <ns>102</ns>
+    <id>111</id>
+    <revision>
+      <id>1011</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Olive Oil</title>
+    <ns>102</ns>
+    <id>112</id>
+    <revision>
+      <id>1012</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Banana</title>
+    <ns>102</ns>
+    <id>113</id>
+    <revision>
+      <id>1013</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Oats</title>
+    <ns>102</ns>
+    <id>114</id>
+    <revision>
+      <id>1014</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Peanut Butter</title>
+    <ns>102</ns>
+    <id>115</id>
+    <revision>
+      <id>1015</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Vinegar</title>
+    <ns>102</ns>
+    <id>116</id>
+    <revision>
+      <id>1016</id>
+      <text xml:space="preserve">{{Ingredient summary}}{{ingredient}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Eggs</title>
+    <ns>102</ns>
+    <id>117</id>
+    <redirect title="x" />
+    <revision>
+      <id>1017</id>
+      <text xml:space="preserve">#REDIRECT [[Cookbook:Egg]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Cup</title>
+    <ns>102</ns>
+    <id>118</id>
+    <revision>
+      <id>1018</id>
+      <text xml:space="preserve">{{unit}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Pancakes</title>
+    <ns>102</ns>
+    <id>119</id>
+    <revision>
+      <id>1019</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Pancakes''' is a test dish.
+
+==Ingredients==
+* 2 [[Cookbook:Cup|cups]] [[Cookbook:Flour|flour]]
+* 3 [[Cookbook:Eggs|eggs]]
+* 1 [[Cookbook:Cup|cup]] [[Cookbook:Milk|milk]]
+* 1 pinch [[Cookbook:Salt|salt]]
+* [[Cookbook:Butter|Butter]], to serve
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Fry on a griddle over medium heat until golden on both sides.
+==Warnings==
+* The pan is hot.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Oatmeal</title>
+    <ns>102</ns>
+    <id>120</id>
+    <revision>
+      <id>1020</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Oatmeal''' is a test dish.
+
+==Ingredients==
+* 1 [[Cookbook:Cup|cup]] [[Cookbook:Oats|oats]]
+* 2 [[Cookbook:Cup|cups]] [[Cookbook:Milk|milk]]
+* 1 [[Cookbook:Banana|banana]] or 2 tbsp [[Cookbook:Peanut Butter|peanut butter]]
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Simmer gently and serve.
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Pasta</title>
+    <ns>102</ns>
+    <id>121</id>
+    <revision>
+      <id>1021</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Pasta''' is a test dish.
+
+==Ingredients==
+* 1 lb [[Cookbook:Pasta|pasta]]
+* 4 [[Cookbook:Tomato|tomatoes]]
+* 1 [[Cookbook:Onion|onion]]
+* [[Cookbook:Olive Oil|Olive oil]]
+* 1 cup [[Cookbook:Cheddar Cheese|cheddar cheese]]
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Boil the pasta and serve.
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Roast Chicken</title>
+    <ns>102</ns>
+    <id>122</id>
+    <revision>
+      <id>2500</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Roast Chicken''' is a test dish.
+
+==Ingredients==
+* 1 [[Cookbook:Chicken|chicken]]
+* 2 [[Cookbook:Onion|onions]]
+* 2 tbsp [[Cookbook:Butter|butter]]
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Roast at 400°F until the internal temperature reaches 165°F.
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Onion Tart</title>
+    <ns>102</ns>
+    <id>900</id>
+    <revision>
+      <id>1900</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Onion Tart''' is a test dish.
+
+==Ingredients==
+* 1 cup [[Cookbook:Sugar|sugar]]
+* 2 [[Cookbook:Onion|onions]]
+* 2 tbsp [[Cookbook:Butter|butter]]
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Bake at 400°F until golden.
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Pickles</title>
+    <ns>102</ns>
+    <id>123</id>
+    <revision>
+      <id>1023</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Pickles''' is a test dish.
+
+==Ingredients==
+* 4 [[Cookbook:Onion|onions]]
+* 1 cup [[Cookbook:Vinegar|vinegar]]
+* 1 cup [[Cookbook:Sugar|sugar]]
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Pour into sterilized jars and seal.
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>Cookbook:Test Mystery</title>
+    <ns>102</ns>
+    <id>124</id>
+    <revision>
+      <id>1024</id>
+      <text xml:space="preserve">{{recipesummary
+| Servings = 4
+| Time = 30 minutes
+}}{{recipe}}
+'''Test Mystery''' is a test dish.
+
+==Ingredients==
+* 1 cup unobtainium
+* 1 cup [[Cookbook:Milk|milk]]
+* 1 [[Cookbook:Egg|egg]]
+
+==Procedure==
+# Stir everything together in a large bowl until it is smooth, and let it stand for ten minutes before you go on to the next step.
+# Put everything you need for serving on the table, and warm the plates in the oven so that the food stays hot.
+# Bake it.
+</text>
+    </revision>
+  </page>
+</mediawiki>

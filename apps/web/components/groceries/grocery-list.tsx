@@ -16,16 +16,28 @@ import {
   removeGroceryItem,
   setGroceryItemChecked,
 } from "@/lib/actions/groceries";
-import type { GroceryItem } from "@/lib/api/types";
+import type { GroceryKind } from "@/lib/api/types";
+
+/** A food that ran out, or an ingredient a recipe needs. */
+export interface GroceryEntry {
+  pantryId: string;
+  pantryName: string;
+  kind: GroceryKind;
+  id: string;
+  name: string;
+  /** Brand, or why it's here. */
+  detail: string | null;
+  checked: boolean;
+}
 
 /** Each pantry's grocery list, shared with its members. */
-export function GroceryList({ items }: { items: GroceryItem[] }) {
+export function GroceryList({ items }: { items: GroceryEntry[] }) {
   if (items.length === 0) {
     return (
       <EmptyState
         icon={<ShoppingCart aria-hidden="true" />}
         title="Nothing to buy"
-        description="When you use up or remove a food from a pantry, it shows up here."
+        description="Foods you use up or remove from a pantry show up here, and so do ingredients you add from recipes."
         action={
           <Button variant="outline" asChild>
             <Link href="/pantries">Go to your pantries</Link>
@@ -35,7 +47,7 @@ export function GroceryList({ items }: { items: GroceryItem[] }) {
     );
   }
 
-  const byPantry = new Map<string, GroceryItem[]>();
+  const byPantry = new Map<string, GroceryEntry[]>();
   for (const item of items) {
     const group = byPantry.get(item.pantryId);
     if (group) group.push(item);
@@ -55,7 +67,7 @@ function PantryGroceries({
   items,
 }: {
   pantryId: string;
-  items: GroceryItem[];
+  items: GroceryEntry[];
 }) {
   const headingId = useId();
   const [confirming, setConfirming] = useState(false);
@@ -89,7 +101,11 @@ function PantryGroceries({
         className="divide-y divide-border rounded-lg border border-border bg-card shadow-card"
       >
         {items.map((item) => (
-          <GroceryRow key={item.foodId} item={item} disabled={pending} />
+          <GroceryRow
+            key={`${item.kind}:${item.id}`}
+            item={item}
+            disabled={pending}
+          />
         ))}
       </ul>
       <ConfirmDialog
@@ -114,7 +130,7 @@ function GroceryRow({
   item,
   disabled,
 }: {
-  item: GroceryItem;
+  item: GroceryEntry;
   disabled: boolean;
 }) {
   const router = useRouter();
@@ -123,7 +139,7 @@ function GroceryRow({
   const removing = useAction();
   // Ticks right away; goes back if saving fails.
   const [checked, setChecked] = useOptimistic(item.checked);
-  const { pantryId, foodId, food } = item;
+  const { pantryId, kind, id: itemId, name, detail } = item;
 
   // Someone else in the pantry may have taken it off the list.
   function onError(failure: { error: string }) {
@@ -148,7 +164,7 @@ function GroceryRow({
             checking.run(
               () => {
                 setChecked(next);
-                return setGroceryItemChecked(pantryId, foodId, next);
+                return setGroceryItemChecked(pantryId, kind, itemId, next);
               },
               { onError },
             );
@@ -160,12 +176,9 @@ function GroceryRow({
             checked && "text-muted-foreground line-through",
           )}
         >
-          <span className="font-medium">{food.foodName}</span>
-          {food.brand ? (
-            <span className="text-sm text-muted-foreground">
-              {" "}
-              · {food.brand.brandName}
-            </span>
+          <span className="font-medium">{name}</span>
+          {detail ? (
+            <span className="text-sm text-muted-foreground"> · {detail}</span>
           ) : null}
         </span>
       </label>
@@ -173,10 +186,10 @@ function GroceryRow({
         size="sm"
         variant="ghost"
         className="shrink-0"
-        aria-label={`Remove ${food.foodName} from the grocery list`}
+        aria-label={`Remove ${name} from the grocery list`}
         disabled={disabled || removing.pending}
         onClick={() =>
-          removing.run(() => removeGroceryItem(pantryId, foodId), {
+          removing.run(() => removeGroceryItem(pantryId, kind, itemId), {
             onError,
           })
         }

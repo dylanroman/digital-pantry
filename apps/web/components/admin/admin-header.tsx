@@ -9,6 +9,7 @@ import { adminLogout } from "@/lib/actions/admin";
 const PAGES = [
   { href: "/admin", label: "Users" },
   { href: "/admin/retention", label: "Retention" },
+  { href: "/admin/recipes", label: "Recipes" },
 ] as const;
 
 export function AdminHeader({

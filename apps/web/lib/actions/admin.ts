@@ -1,12 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { isRedirect } from "@/lib/is-redirect";
-
-import { type ActionResult, failFromError, ok } from "../action-result";
-import { adminApi } from "../admin/api";
+import type { ActionResult } from "../action-result";
 import {
   clearAdminCookie,
   getAdminToken,
@@ -16,6 +12,7 @@ import { apiRequest } from "../api/client";
 import { isApiError } from "../api/errors";
 import type { AdminLoginResponse } from "../api/types";
 import { ADMIN_LOGIN_PATH, ADMIN_PATH } from "../auth/routes";
+import { adminChange } from "./admin-change";
 import { seg } from "./run";
 
 export type AdminLoginState = { error?: string; email: string };
@@ -68,25 +65,11 @@ export async function adminLogout(): Promise<void> {
   redirect(ADMIN_LOGIN_PATH);
 }
 
-async function change(
-  path: string,
-  method: "POST" | "DELETE",
-): Promise<ActionResult> {
-  try {
-    await adminApi(path, { method });
-  } catch (error) {
-    if (isRedirect(error)) throw error;
-    return failFromError(error);
-  }
-  revalidatePath(ADMIN_PATH);
-  return ok();
-}
-
 /** Ends a user's logins on every device. */
 export async function adminLogoutUser(userId: string): Promise<ActionResult> {
-  return change(`/admin/users/${seg(userId)}/logout`, "POST");
+  return adminChange(`/admin/users/${seg(userId)}/logout`, "POST");
 }
 
 export async function adminDeleteUser(userId: string): Promise<ActionResult> {
-  return change(`/admin/users/${seg(userId)}`, "DELETE");
+  return adminChange(`/admin/users/${seg(userId)}`, "DELETE");
 }

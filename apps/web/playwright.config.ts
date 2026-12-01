@@ -14,7 +14,7 @@ const MOCK_GOOGLE_PORT = 4198;
 const GOOGLE_CLIENT_ID = "e2e-google-client";
 const GOOGLE_CLIENT_SECRET = "e2e-google-secret";
 /** Lets the web app tell the API its visitors' IPs. */
-const WEB_API_SECRET = "web-e2e-api-secret-that-is-at-least-32-chars";
+export const WEB_API_SECRET = "web-e2e-api-secret-that-is-at-least-32-chars";
 
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
@@ -53,7 +53,7 @@ export default defineConfig({
       // Foundation and SR Legacy samples in apps/api/test/fixtures), then
       // serve the built API.
       command:
-        "pnpm --filter api db:migrate:deploy && pnpm --filter api db:seed && pnpm --filter api db:load-usda test/fixtures/fdc-bulk-sample test/fixtures/fdc-foundation-sample test/fixtures/fdc-sr-legacy-sample && pnpm --filter api start:prod",
+        "pnpm --filter api db:migrate:deploy && pnpm --filter api db:seed && pnpm --filter api db:load-usda test/fixtures/fdc-bulk-sample test/fixtures/fdc-foundation-sample test/fixtures/fdc-sr-legacy-sample && pnpm --filter api recipes:load test/fixtures/cookbook/pages.xml && pnpm --filter api start:prod",
       url: `${API_URL}/health`,
       reuseExistingServer: false,
       timeout: 120_000,

@@ -15,6 +15,7 @@ import { PrismaErrorCode, isPrismaError } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { PantryAccessService } from "../pantry-access.service.js";
 import {
+  GroceryIngredientDto,
   GroceryItemDto,
   UpdateGroceryItemDto,
 } from "./dto/grocery-item.dto.js";
@@ -24,6 +25,27 @@ const INCLUDE = {
   food: { include: FOOD_SUMMARY_INCLUDE },
 } as const;
 const NOT_ON_LIST = "Food not found on this pantry's grocery list";
+
+const INCLUDE_INGREDIENT = {
+  pantry: { select: { pantryName: true } },
+  ingredient: { select: { ingredientName: true } },
+} as const;
+
+function toGroceryIngredientDto(row: {
+  pantryId: string;
+  ingredientId: string;
+  checked: boolean;
+  pantry: { pantryName: string };
+  ingredient: { ingredientName: string };
+}): GroceryIngredientDto {
+  return {
+    pantryId: row.pantryId,
+    pantryName: row.pantry.pantryName,
+    ingredientId: row.ingredientId,
+    ingredientName: row.ingredient.ingredientName,
+    checked: row.checked,
+  };
+}
 
 function toGroceryItemDto(row: {
   pantryId: string;
@@ -111,10 +133,71 @@ export class GroceriesService {
     if (count === 0) throw new NotFoundException(NOT_ON_LIST);
   }
 
+  /** Ingredients that recipes need, on every list the caller can see. */
+  async listIngredients(
+    userId: string,
+    query: PaginationQueryDto,
+  ): Promise<Paginated<GroceryIngredientDto>> {
+    const where: Prisma.GroceryIngredientWhereInput = {
+      pantry: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+    };
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.groceryIngredient.count({ where }),
+      this.prisma.groceryIngredient.findMany({
+        where,
+        include: INCLUDE_INGREDIENT,
+        orderBy: [
+          { pantry: { pantryName: "asc" } },
+          { pantryId: "asc" },
+          { ingredient: { ingredientName: "asc" } },
+        ],
+        ...toSkipTake(query),
+      }),
+    ]);
+    return Paginated.of(rows.map(toGroceryIngredientDto), total, query);
+  }
+
+  async updateIngredient(
+    userId: string,
+    pantryId: string,
+    ingredientId: string,
+    dto: UpdateGroceryItemDto,
+  ): Promise<GroceryIngredientDto> {
+    await this.access.requireMember(pantryId, userId);
+    try {
+      const row = await this.prisma.groceryIngredient.update({
+        where: { pantryId_ingredientId: { pantryId, ingredientId } },
+        data: { checked: dto.checked },
+        include: INCLUDE_INGREDIENT,
+      });
+      return toGroceryIngredientDto(row);
+    } catch (error) {
+      if (isPrismaError(error, PrismaErrorCode.RecordNotFound)) {
+        throw new NotFoundException(NOT_ON_LIST);
+      }
+      throw error;
+    }
+  }
+
+  async removeIngredient(
+    userId: string,
+    pantryId: string,
+    ingredientId: string,
+  ): Promise<void> {
+    await this.access.requireMember(pantryId, userId);
+    const { count } = await this.prisma.groceryIngredient.deleteMany({
+      where: { pantryId, ingredientId },
+    });
+    if (count === 0) throw new NotFoundException(NOT_ON_LIST);
+  }
+
   /** Empties the pantry's list; an empty list is fine. */
   async removeAll(userId: string, pantryId: string): Promise<void> {
     await this.access.requireMember(pantryId, userId);
-    await this.prisma.groceryItem.deleteMany({ where: { pantryId } });
+    await this.prisma.$transaction([
+      this.prisma.groceryItem.deleteMany({ where: { pantryId } }),
+      this.prisma.groceryIngredient.deleteMany({ where: { pantryId } }),
+    ]);
   }
 }
 

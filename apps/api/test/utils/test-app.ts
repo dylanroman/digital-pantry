@@ -55,6 +55,8 @@ export async function createTestApp(
 
 // `category` is USDA reference data loaded by a migration, so it's not reset.
 const TABLES = [
+  "recipe",
+  "ingredient",
   "admin",
   "rate_limit_window",
   "user_session",

@@ -184,6 +184,87 @@ export interface GroceryItem {
   food: FoodSummary;
 }
 
+/** An ingredient on a pantry's grocery list: a recipe needs it. */
+export interface GroceryIngredient {
+  pantryId: string;
+  pantryName: string;
+  ingredientId: string;
+  ingredientName: string;
+  checked: boolean;
+}
+
+export type GroceryKind = "food" | "ingredient";
+
+export interface RecipeRating {
+  /** From the first rating on; null without any. */
+  average: number | null;
+  count: number;
+}
+
+export type RecipeReportReason = "SAFETY" | "WRONG" | "COPYRIGHT" | "OTHER";
+
+export type SafeTemperature =
+  "POULTRY" | "GROUND_MEAT" | "WHOLE_MEAT" | "FISH" | "EGGS";
+
+export interface RecipeSummary {
+  recipeId: string;
+  title: string;
+  description: string | null;
+  servings: string | null;
+  time: string | null;
+  /** Without optional ingredients and staples. */
+  requiredCount: number;
+  /** Null without a pantry. */
+  haveCount: number | null;
+  rating: RecipeRating;
+}
+
+export interface RecipeLine {
+  kind:
+    | "INGREDIENT_HEADING"
+    | "INGREDIENT"
+    | "OPTIONAL_INGREDIENT"
+    | "STEP_HEADING"
+    | "STEP"
+    | "WARNING";
+  text: string;
+  /** Salt, water, oil and the like. */
+  staple: boolean;
+  /** Ingredient lines, with a pantry. */
+  have: boolean | null;
+}
+
+export interface RecipeDetail extends RecipeSummary {
+  lines: RecipeLine[];
+  temperatures: SafeTemperature[];
+  source: { title: string; url: string; license: string; licenseUrl: string };
+  myStars: number | null;
+  reported: boolean;
+}
+
+export interface AdminRecipeCounts {
+  published: number;
+  reviewed: number;
+  /** Held only until an admin approves them (meat and fish). */
+  awaitingApproval: number;
+  held: number;
+  hidden: number;
+  removed: number;
+}
+
+export interface AdminRecipe {
+  recipeId: string;
+  title: string;
+  status: "PUBLISHED" | "HELD" | "HIDDEN" | "REMOVED";
+  sourceUrl: string;
+  reviewed: boolean;
+  issues: { code: string; detail: string }[];
+  reports: { reason: RecipeReportReason; reportedAt: string }[];
+  ratingAverage: number | null;
+  ratingCount: number;
+  lines: { kind: RecipeLine["kind"]; text: string }[];
+}
+
 export interface PantryFood {
   pantryId: string;
   foodId: string;

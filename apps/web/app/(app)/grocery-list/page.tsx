@@ -1,19 +1,50 @@
 import type { Metadata } from "next";
 
-import { GroceryList } from "@/components/groceries/grocery-list";
+import {
+  GroceryList,
+  type GroceryEntry,
+} from "@/components/groceries/grocery-list";
 import { PageHeader } from "@/components/page-header";
 import { serverGetAll } from "@/lib/api/server";
-import type { GroceryItem } from "@/lib/api/types";
+import type { GroceryIngredient, GroceryItem } from "@/lib/api/types";
 
 export const metadata: Metadata = { title: "Grocery list" };
 
 export default async function GroceryListPage() {
-  const items = await serverGetAll<GroceryItem>("/grocery-items");
+  const [foods, ingredients] = await Promise.all([
+    serverGetAll<GroceryItem>("/grocery-items"),
+    serverGetAll<GroceryIngredient>("/grocery-ingredients"),
+  ]);
+  const items: GroceryEntry[] = [
+    ...foods.map((item) => ({
+      pantryId: item.pantryId,
+      pantryName: item.pantryName,
+      kind: "food" as const,
+      id: item.foodId,
+      name: item.food.foodName,
+      detail: item.food.brand?.brandName ?? null,
+      checked: item.checked,
+    })),
+    ...ingredients.map((item) => ({
+      pantryId: item.pantryId,
+      pantryName: item.pantryName,
+      kind: "ingredient" as const,
+      id: item.ingredientId,
+      name: item.ingredientName,
+      detail: "for a recipe",
+      checked: item.checked,
+    })),
+  ].sort(
+    (a, b) =>
+      a.pantryName.localeCompare(b.pantryName) ||
+      a.pantryId.localeCompare(b.pantryId) ||
+      a.name.localeCompare(b.name),
+  );
   return (
     <>
       <PageHeader
         title="Grocery list"
-        description="Foods you've used up or removed. They come off the list when you add them back to the pantry."
+        description="Foods you've used up or removed, and what recipes need. They come off the list when you add them to the pantry."
       />
       <GroceryList items={items} />
     </>

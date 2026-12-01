@@ -16,6 +16,7 @@ import { HealthModule } from "./health/health.module.js";
 import { PantriesModule } from "./pantries/pantries.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { ReceiptsModule } from "./receipts/receipts.module.js";
+import { RecipesModule } from "./recipes/recipes.module.js";
 import { UsersModule } from "./users/users.module.js";
 
 type Config = ConfigService<EnvironmentVariables, true>;
@@ -45,6 +46,7 @@ type Config = ConfigService<EnvironmentVariables, true>;
     PantriesModule,
     CatalogModule,
     ReceiptsModule,
+    RecipesModule,
     HealthModule,
   ],
   providers: [

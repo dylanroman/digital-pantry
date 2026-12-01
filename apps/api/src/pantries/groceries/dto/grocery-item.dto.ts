@@ -9,6 +9,24 @@ export class UpdateGroceryItemDto {
   checked: boolean;
 }
 
+/** Something a recipe needs, by name: there's no particular food yet. */
+export class GroceryIngredientDto {
+  @ApiProperty({ format: "uuid" })
+  pantryId: string;
+
+  @ApiProperty({ example: "Home" })
+  pantryName: string;
+
+  @ApiProperty({ format: "uuid" })
+  ingredientId: string;
+
+  @ApiProperty({ example: "Milk" })
+  ingredientName: string;
+
+  @ApiProperty({ description: "Ticked off the list" })
+  checked: boolean;
+}
+
 export class GroceryItemDto {
   @ApiProperty({ format: "uuid" })
   pantryId: string;

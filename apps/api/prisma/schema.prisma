@@ -172,6 +172,8 @@ model User {
   receiptMatches  ReceiptLineMatch[]
   sessions        UserSession[]
   activeDays      UserActiveDay[]
+  recipeRatings   RecipeRating[]
+  recipeReports   RecipeReport[]
 
   @@map("user")
 }
@@ -182,11 +184,12 @@ model Pantry {
   pantryName String @map("pantry_name")
   ownerId    String @map("owner_id") @db.Uuid
 
-  owner     User           @relation(fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
-  members   PantryMember[]
-  invites   PantryInvite[]
-  foods     PantryFood[]
-  groceries GroceryItem[]
+  owner              User                @relation(fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+  members            PantryMember[]
+  invites            PantryInvite[]
+  foods              PantryFood[]
+  groceries          GroceryItem[]
+  groceryIngredients GroceryIngredient[]
 
   @@index([ownerId])
   @@map("pantry")
@@ -565,4 +568,228 @@ model ReceiptLineMatch {
   @@index([lineKey])
   @@index([foodId])
   @@map("receipt_line_match")
+}
+
+// ---------------------------------------------------------------------------
+// Recipes from the Wikibooks Cookbook (CC BY-SA 4.0), loaded with
+// `pnpm recipes:load`. Pages that pass the checks in src/recipes/import are
+// published without review; the rest are held for an admin.
+// ---------------------------------------------------------------------------
+
+/// PUBLISHED: shown. HELD: failed a check. HIDDEN: reported or poorly rated,
+/// until an admin looks. REMOVED: by an admin; loading again doesn't undo it.
+enum RecipeStatus {
+  PUBLISHED
+  HELD
+  HIDDEN
+  REMOVED
+
+  @@map("recipe_status")
+}
+
+enum RecipeFactKind {
+  DESCRIPTION
+  SERVINGS
+  TIME
+
+  @@map("recipe_fact_kind")
+}
+
+enum RecipeLineKind {
+  INGREDIENT_HEADING
+  INGREDIENT
+  OPTIONAL_INGREDIENT
+  STEP_HEADING
+  STEP
+  WARNING
+
+  @@map("recipe_line_kind")
+}
+
+/// Which of the fixed safe cooking temperatures apply.
+enum SafeTemperature {
+  POULTRY
+  GROUND_MEAT
+  WHOLE_MEAT
+  FISH
+  EGGS
+
+  @@map("safe_temperature")
+}
+
+enum RecipeReportReason {
+  SAFETY
+  WRONG
+  COPYRIGHT
+  OTHER
+
+  @@map("recipe_report_reason")
+}
+
+/// Ingredient: what recipes call for. Staples (salt, water, oil, ...) don't
+/// count as missing.
+model Ingredient {
+  ingredientId   String  @id @default(dbgenerated("gen_random_uuid()")) @map("ingredient_id") @db.Uuid
+  ingredientName String  @unique @map("ingredient_name")
+  isStaple       Boolean @map("is_staple")
+
+  aliases   IngredientAlias[]
+  lines     RecipeLineIngredient[]
+  groceries GroceryIngredient[]
+
+  @@map("ingredient")
+}
+
+/// IngredientAlias: a name foods are matched by (see ingredient-names.ts).
+model IngredientAlias {
+  alias        String @id @map("alias")
+  ingredientId String @map("ingredient_id") @db.Uuid
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [ingredientId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([ingredientId])
+  @@map("ingredient_alias")
+}
+
+/// Recipe: a Cookbook page. source_* credit it; required_count is how many
+/// lines (that aren't optional or staples) it needs.
+model Recipe {
+  recipeId         String       @id @default(dbgenerated("gen_random_uuid()")) @map("recipe_id") @db.Uuid
+  sourcePageId     Int          @unique @map("source_page_id")
+  sourceRevisionId Int          @map("source_revision_id")
+  sourceTitle      String       @map("source_title")
+  title            String       @map("title")
+  status           RecipeStatus @map("status")
+  requiredCount    Int          @map("required_count")
+  loadedAt         DateTime     @default(now()) @map("loaded_at") @db.Timestamptz(3)
+
+  facts        RecipeFact[]
+  lines        RecipeLine[]
+  temperatures RecipeTemperature[]
+  issues       RecipeIssue[]
+  review       RecipeReview?
+  ratings      RecipeRating[]
+  reports      RecipeReport[]
+
+  @@index([status, title])
+  @@map("recipe")
+}
+
+/// RecipeFact: an optional detail (no row: the page doesn't say).
+model RecipeFact {
+  recipeId String         @map("recipe_id") @db.Uuid
+  kind     RecipeFactKind @map("kind")
+  value    String         @map("value")
+
+  recipe Recipe @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([recipeId, kind])
+  @@map("recipe_fact")
+}
+
+/// RecipeLine: ingredients, steps and their headings, in order.
+model RecipeLine {
+  recipeId String         @map("recipe_id") @db.Uuid
+  position Int            @map("position")
+  kind     RecipeLineKind @map("kind")
+  line     String         @map("line")
+
+  recipe      Recipe                 @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+  ingredients RecipeLineIngredient[]
+
+  @@id([recipeId, position])
+  @@map("recipe_line")
+}
+
+/// RecipeLineIngredient: any one of a line's ingredients is enough.
+model RecipeLineIngredient {
+  recipeId     String @map("recipe_id") @db.Uuid
+  position     Int    @map("position")
+  ingredientId String @map("ingredient_id") @db.Uuid
+
+  line       RecipeLine @relation(fields: [recipeId, position], references: [recipeId, position], onDelete: Cascade, onUpdate: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [ingredientId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([recipeId, position, ingredientId])
+  @@index([ingredientId])
+  @@map("recipe_line_ingredient")
+}
+
+model RecipeTemperature {
+  recipeId    String          @map("recipe_id") @db.Uuid
+  temperature SafeTemperature @map("temperature")
+
+  recipe Recipe @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([recipeId, temperature])
+  @@map("recipe_temperature")
+}
+
+/// RecipeIssue: why the checks held a recipe back.
+model RecipeIssue {
+  recipeId String @map("recipe_id") @db.Uuid
+  position Int    @map("position")
+  code     String @map("code")
+  detail   String @map("detail")
+
+  recipe Recipe @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([recipeId, position])
+  @@map("recipe_issue")
+}
+
+/// RecipeReview: an admin has read this version and approved it.
+model RecipeReview {
+  recipeId           String   @id @map("recipe_id") @db.Uuid
+  reviewedRevisionId Int      @map("reviewed_revision_id")
+  reviewedAt         DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(3)
+
+  recipe Recipe @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("recipe_review")
+}
+
+/// RecipeRating: 1-5 stars (CHECK in the migration), one per user.
+model RecipeRating {
+  recipeId String   @map("recipe_id") @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  stars    Int      @map("stars") @db.SmallInt
+  ratedAt  DateTime @default(now()) @map("rated_at") @db.Timestamptz(3)
+
+  recipe Recipe @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+  user   User   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([recipeId, userId])
+  @@index([userId])
+  @@map("recipe_rating")
+}
+
+/// RecipeReport: one per user, cleared when an admin approves the recipe.
+model RecipeReport {
+  recipeId   String             @map("recipe_id") @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  reason     RecipeReportReason @map("reason")
+  reportedAt DateTime           @default(now()) @map("reported_at") @db.Timestamptz(3)
+
+  recipe Recipe @relation(fields: [recipeId], references: [recipeId], onDelete: Cascade, onUpdate: Cascade)
+  user   User   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([recipeId, userId])
+  @@index([userId])
+  @@map("recipe_report")
+}
+
+/// GroceryIngredient: an ingredient on a pantry's grocery list (a recipe
+/// needs it), until a food that matches it is added to the pantry.
+model GroceryIngredient {
+  pantryId     String  @map("pantry_id") @db.Uuid
+  ingredientId String  @map("ingredient_id") @db.Uuid
+  checked      Boolean @default(false) @map("checked")
+
+  pantry     Pantry     @relation(fields: [pantryId], references: [pantryId], onDelete: Cascade, onUpdate: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [ingredientId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([pantryId, ingredientId])
+  @@index([ingredientId])
+  @@map("grocery_ingredient")
 }

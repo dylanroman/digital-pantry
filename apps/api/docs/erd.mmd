@@ -1,5 +1,5 @@
 erDiagram
-    %% Digital Pantry ERD (v13): source of truth for the database design.
+    %% Digital Pantry ERD (v14): source of truth for the database design.
     %% Rendered to docs/erd.jpeg with:  pnpm docs:erd
     %% v1 (the original hand-drawn ERD) is kept at docs/erd-original.jpeg.
     %% ---
@@ -32,6 +32,8 @@ erDiagram
     %%   counts shared by every API instance (not related to other entities).
     %% v12: Admin and AdminSession, logins for the admin page. Not users.
     %% v13: UserActiveDay, the days each user used the app (for retention).
+    %% v14: Recipes (Wikibooks Cookbook, CC BY-SA 4.0) with ratings and reports,
+    %%   and ingredients on the grocery list.
     UserAuth {
         uuid user_id PK, FK
         string email UK
@@ -54,6 +56,85 @@ erDiagram
         uuid user_id FK
         timestamp created_at
         timestamp expires_at
+    }
+
+    Ingredient {
+        uuid ingredient_id PK
+        string ingredient_name UK
+        boolean is_staple
+    }
+
+    IngredientAlias {
+        string alias PK
+        uuid ingredient_id FK
+    }
+
+    Recipe {
+        uuid recipe_id PK
+        int source_page_id UK
+        int source_revision_id
+        string source_title
+        string title
+        enum status "PUBLISHED | HELD | HIDDEN | REMOVED"
+        int required_count
+        timestamp loaded_at
+    }
+
+    RecipeFact {
+        uuid recipe_id PK, FK
+        enum kind PK "DESCRIPTION | SERVINGS | TIME"
+        string value
+    }
+
+    RecipeLine {
+        uuid recipe_id PK, FK
+        int position PK
+        enum kind
+        string line
+    }
+
+    RecipeLineIngredient {
+        uuid recipe_id PK, FK
+        int position PK, FK
+        uuid ingredient_id PK, FK
+    }
+
+    RecipeTemperature {
+        uuid recipe_id PK, FK
+        enum temperature PK
+    }
+
+    RecipeIssue {
+        uuid recipe_id PK, FK
+        int position PK
+        string code
+        string detail
+    }
+
+    RecipeReview {
+        uuid recipe_id PK, FK
+        int reviewed_revision_id
+        timestamp reviewed_at
+    }
+
+    RecipeRating {
+        uuid recipe_id PK, FK
+        uuid user_id PK, FK
+        int stars "1-5"
+        timestamp rated_at
+    }
+
+    RecipeReport {
+        uuid recipe_id PK, FK
+        uuid user_id PK, FK
+        enum reason "SAFETY | WRONG | COPYRIGHT | OTHER"
+        timestamp reported_at
+    }
+
+    GroceryIngredient {
+        uuid pantry_id PK, FK
+        uuid ingredient_id PK, FK
+        boolean checked
     }
 
     UserActiveDay {
@@ -242,6 +323,20 @@ erDiagram
     UserAuth ||--o| UserPassword : "has password (optional)"
     User ||--o{ UserOAuthAccount : "signs in with (Google)"
     Admin ||--o{ AdminSession : "is logged in with"
+    Ingredient ||--o{ IngredientAlias : "is called"
+    Recipe ||--o{ RecipeFact : "has (optional)"
+    Recipe ||--o{ RecipeLine : "has"
+    RecipeLine ||--o{ RecipeLineIngredient : "needs any of"
+    Ingredient ||--o{ RecipeLineIngredient : "needed by"
+    Recipe ||--o{ RecipeTemperature : "needs"
+    Recipe ||--o{ RecipeIssue : "held for"
+    Recipe ||--o| RecipeReview : "approved by (optional)"
+    Recipe ||--o{ RecipeRating : "rated"
+    User ||--o{ RecipeRating : "rates"
+    Recipe ||--o{ RecipeReport : "reported"
+    User ||--o{ RecipeReport : "reports"
+    Pantry ||--o{ GroceryIngredient : "needs"
+    Ingredient ||--o{ GroceryIngredient : "listed as"
     User ||--o{ UserActiveDay : "was active on"
     User ||--o{ UserSession : "is logged in with"
     User ||--o{ Pantry : "owns (owner_id)"
