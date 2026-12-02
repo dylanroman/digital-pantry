@@ -214,11 +214,70 @@ describe("readSpokenItems (adding)", () => {
     ]);
   });
 
+  it("splits items where a new amount starts, without 'and'", () => {
+    expect(
+      read(
+        "add one new york strip steak one soy sauce one mirin and one chili oil",
+      ),
+    ).toEqual([
+      ["new york strip steak", "1"],
+      ["soy sauce", "1"],
+      ["mirin", "1"],
+      ["chili oil", "1"],
+    ]);
+    expect(read("bought 2 cans of beans 3 apples a dozen eggs")).toEqual([
+      ["beans", "2"],
+      ["apples", "3"],
+      ["eggs", "12"],
+    ]);
+    expect(read("a bag of chips a jar of salsa")).toEqual([
+      ["chips", "1"],
+      ["salsa", "1"],
+    ]);
+    expect(read("milk two eggs")).toEqual([
+      ["milk", "1"],
+      ["eggs", "2"],
+    ]);
+    expect(
+      readSpokenItems("used one egg two milk").map((item) => [
+        item.heard,
+        item.intent,
+        item.explicit,
+      ]),
+    ).toEqual([
+      ["used one egg", "remove", true],
+      ["two milk", "remove", true],
+    ]);
+  });
+
+  it("doesn't split names and amounts that contain numbers", () => {
+    expect(read("bought twenty one eggs")).toEqual([["eggs", "21"]]);
+    expect(read("one and a half pounds of beef")).toEqual([["beef", "1.5"]]);
+    expect(read("two seven up")).toEqual([["seven up", "2"]]);
+    expect(read("one five spice powder")).toEqual([["five spice powder", "1"]]);
+    expect(read("milk two gallons")).toEqual([["milk two gallons", "1"]]);
+    expect(read("eggs two")).toEqual([["eggs", "2"]]);
+    expect(read("a cup of a soup")).toEqual([["a soup", "1"]]);
+    expect(read("half a dozen eggs")).toEqual([["eggs", "6"]]);
+    expect(read("rice a roni")).toEqual([["rice a roni", "1"]]);
+    expect(read("milk half gallon")).toEqual([["milk half gallon", "1"]]);
+  });
+
   it("tells adding from removing by the verbs", () => {
     const intent = (text: string) => spokenIntent(readSpokenItems(text));
     expect(intent("I bought eggs and got some milk")).toBe("add");
     expect(intent("used two eggs and finished the milk")).toBe("remove");
     expect(intent("eggs and milk")).toBeNull();
     expect(intent("bought eggs and used the milk")).toBeNull();
+  });
+});
+
+describe("parseVoiceCommand (no 'and')", () => {
+  it("removes several items said one after another", () => {
+    expect(parse("used two eggs one milk half the bananas")).toEqual([
+      ["eggs", "2"],
+      ["milk", "1"],
+      ["bananas", "half"],
+    ]);
   });
 });

@@ -115,7 +115,7 @@ Receipt OCR runs in the browser with [Tesseract.js](https://github.com/naptha/te
 
 If a barcode won't scan, move closer, add light, or type the number under the bars.
 
-Voice input uses the browser's built-in [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API): free, with no key or download. It works in Chrome, Edge, Samsung Internet and Safari, and like the camera it needs HTTPS (or `localhost`). Chrome-based browsers send the audio to Google to transcribe, and Safari to Apple (Siri or Dictation must be on). Firefox doesn't support it, so the dialog also takes typed text; the phone keyboard's microphone works there. [`lib/voice/parse.ts`](lib/voice/parse.ts) turns the words into items and amounts with simple English rules. For removing, it matches them against the pantry's own items. For adding, the API's receipt matcher finds the foods, and the food you confirm for a phrase ("eggs") is offered first next time. Nothing changes until you confirm the list.
+Voice input uses the browser's built-in [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API): free, with no key or download. It works in Chrome, Edge, Samsung Internet and Safari, and like the camera it needs HTTPS (or `localhost`). Chrome-based browsers send the audio to Google to transcribe, and Safari to Apple (Siri or Dictation must be on). Firefox doesn't support it, so the dialog also takes typed text; the phone keyboard's microphone works there. [`lib/voice/parse.ts`](lib/voice/parse.ts) turns the words into items and amounts with simple English rules. Items are split at commas, "and", and wherever a new amount starts, so "one steak one soy sauce one mirin" is three items. For removing, it matches them against the pantry's own items. For adding, the API's receipt matcher finds the foods, and the food you confirm for a phrase ("eggs") is offered first next time. A suggestion missing some of the words (Corn Oil for "chili oil", when USDA has no chili oil) isn't ticked, and says it's only the closest match. Nothing changes until you confirm the list.
 
 Tips for good receipt photos: lay the receipt flat, use even light, fill the frame with the item lines, and take two photos of a long receipt. If a line is misread, fix it under **Receipt text** and choose **Match again**.
 
@@ -185,7 +185,7 @@ How it works:
 
 [`playwright.config.ts`](playwright.config.ts) starts the **built** API (port 4100) and web app (port 3100) against a separate database, `digital_pantry_web_e2e_test`, which is created, migrated and seeded automatically. It never touches your dev data. Each test registers its own users. USDA calls go to [`e2e/mock-fdc-server.mjs`](e2e/mock-fdc-server.mjs), a small stand-in for FoodData Central on port 4199, so no USDA API key or network access is needed. The API also loads small samples of USDA's Branded, Foundation and SR Legacy downloads as its local copy.
 
-The suite has 58 tests covering:
+The suite has 59 tests covering:
 
 - logging out ends the session (a copied cookie stops working), logging out everywhere, and waiting after too many wrong passwords
 - sign-up, login, logout, and the redirect back to the page you wanted
@@ -200,7 +200,7 @@ The suite has 58 tests covering:
 - scanning barcode photos: phone-sized photos with a small, far, sideways or blurry barcode, drawn by [`e2e/barcode-image.ts`](e2e/barcode-image.ts)
 - live camera scanning, with Chromium's fake camera playing a video of a barcode that fills only a quarter or a fifth of the frame
 - scanning a package to use one, then scanning it again (without the leading zero) to remove it
-- adding by voice with a fake speech recognizer (an item already in the pantry is topped up, new ones come from the catalog and USDA)
+- adding by voice with a fake speech recognizer (an item already in the pantry is topped up, new ones come from the catalog and USDA), items said without "and", and a partial match that isn't ticked
 - removing by voice with a fake speech recognizer (several items and amounts, and a blocked microphone), and typing instead when the browser has no voice input (in Add food, which points to Remove items), choosing a match by hand and changing amounts
 - recipes: recommendations, matching a pantry, adding what's missing to the grocery list (and off when it's bought), rating, and reports that hide a recipe until an admin approves it
 - the admin page: its own login and logout, that users can't open it and nothing links to it, finding, logging out and deleting a user, and the retention charts

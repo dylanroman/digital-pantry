@@ -45,6 +45,7 @@ import { isSpeechSupported, listen } from "@/lib/voice/speech";
 import {
   candidateKey,
   chosenFood,
+  hasAllWords,
   isAddQuantity,
   type MatchCandidate,
   type MatchRow,
@@ -522,12 +523,21 @@ async function matchSpoken(
       ? [asCandidate(pantryFood), ...server]
       : server;
     const first = candidates[0];
+    // A food that's only part of what was said ("chili oil" -> corn oil).
+    const unsure =
+      first &&
+      !pantryFood &&
+      first.reason !== "remembered" &&
+      !hasAllWords(entry.phrase, first)
+        ? candidateKey(first)
+        : undefined;
     return {
       id: `add-${index}`,
       text: entry.heard,
       phrase: entry.phrase,
       expanded: entry.match?.expanded ?? entry.phrase,
-      include: first !== undefined,
+      include: first !== undefined && !unsure,
+      unsure,
       quantity: amountToAdd(entry.item.amount),
       candidates,
       choice: first ? candidateKey(first) : "",

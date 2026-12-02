@@ -138,6 +138,41 @@ test("add several foods by voice", async ({ page, user: _user }) => {
   ).toHaveCount(3);
 });
 
+test("items said without 'and', and a food that only partly matches", async ({
+  page,
+  user: _user,
+}) => {
+  await fakeSpeech(page, ["add two bananas one whole milk one truffle oil"]);
+  await createPantryViaUi(page, "Run-on Pantry");
+  const dialog = await openVoice(page, "add");
+  await dialog.getByRole("button", { name: "Speak" }).click();
+
+  const list = dialog.getByRole("list", { name: "Items to add" });
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  await expect(list.getByText("Heard “add two bananas”")).toBeVisible();
+  await expect(
+    list.getByRole("textbox", { name: /Quantity for .*two bananas/ }),
+  ).toHaveValue("2");
+  await expect(list.getByText("Heard “one whole milk”")).toBeVisible();
+  // Only "oil" matches (the sample has no truffle oil), so it isn't ticked.
+  // Nothing confirms this phrase, or it would be suggested next time.
+  const truffle = list.getByRole("listitem").filter({ hasText: "truffle oil" });
+  await expect(
+    truffle.getByRole("combobox").locator("option:checked"),
+  ).toHaveText(/oil/i);
+  await expect(truffle.getByRole("checkbox")).not.toBeChecked();
+  await expect(truffle.getByText("The closest match we found.")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Add 2 items" }).click();
+  await expect(page.getByText("Added 2 items to Run-on Pantry")).toBeVisible();
+
+  await expect(
+    page
+      .getByRole("list", { name: "Foods in this pantry" })
+      .getByRole("listitem"),
+  ).toHaveCount(2);
+});
+
 test("remove several foods by voice", async ({ page, user: _user }) => {
   await fakeSpeech(page, [
     "!not-allowed",

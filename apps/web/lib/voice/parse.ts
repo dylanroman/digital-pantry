@@ -4,7 +4,8 @@
  * amounts. Pure and English-only; it's unit-tested, and the person confirms
  * every line before anything changes.
  *
- * Each clause (split on commas and "and") is read as
+ * Each clause (split on commas, "and", and where a new amount starts, as in
+ * "one steak one soy sauce") is read as
  *   [filler] [verb] [amount] [unit "of"] [article] item [trailing words]
  * When removing, verbs like "finished" or "threw out" mean all of it unless
  * an amount is said; other verbs ("used", "ate") default to one, and the item
@@ -225,6 +226,65 @@ const ARTICLE = /^(?:the|my|our|some|of|those|that|these|this|more|other)\b\s*/;
 const UNIT =
   /^(?:cans?|bottles?|box(?:es)?|bags?|packs?|packages?|packets?|jars?|cartons?|containers?|tubs?|loaf|loaves|bunch(?:es)?|heads?|pieces?|slices?|sticks?|cups?|gallons?|quarts?|pints?|liters?|litres?|pounds?|lbs?|ounces?|oz|sleeves?|rolls?|bars?|dozens?)\b\s*(?:of\b\s*)?/;
 
+/** Numbers that are part of a name: "7 up", "five spice", "two percent". */
+const NUMBER_NAME =
+  /^(?:up|spice|grain|bean|beans|percent|layer|minute|alarm|cheese blend|in one|in 1)\b/;
+
+/** Words after which "a" doesn't start a new item ("half a", "cup of a"). */
+const NOT_BEFORE_A = new Set([
+  "of",
+  "half",
+  "and",
+  "quarter",
+  "about",
+  "per",
+  "than",
+  "as",
+  "like",
+  "for",
+  "with",
+  "such",
+]);
+
+const isUnitWord = (word: string) => UNIT.test(word) && !word.replace(UNIT, "");
+
+/**
+ * Where a new item starts in `words` (an item's words, after its amount),
+ * or -1: at a number or "half" ("steak one soy sauce"), or, when the clause began
+ * with an amount, at "a" or "an" ("a bag of chips a jar of salsa"). Only if
+ * an item's name follows, not just a unit ("milk two gallons").
+ */
+function nextItemStart(words: string[], listing: boolean): number {
+  for (let j = 1; j < words.length; j++) {
+    const word = words[j]!;
+    const before = words[j - 1]!;
+    let after: number;
+    if (word === "half") {
+      // "… one milk half the bananas", but not "half and half".
+      if (NOT_BEFORE_A.has(before) || words[j + 1] === "and") continue;
+      after = j + 1;
+    } else if (word === "a" || word === "an") {
+      if (!listing || NOT_BEFORE_A.has(before) || words[j + 1] === "la") {
+        continue;
+      }
+      after = j + 1;
+    } else {
+      // Not the second half of "twenty one" or "1 1/2".
+      if (readNumber([before], 0)) continue;
+      const number = readNumber(words, j);
+      if (!number) continue;
+      after = number.next;
+      if (words[after] === "and" || words[after] === "dozen") continue;
+      if (NUMBER_NAME.test(words.slice(after).join(" "))) continue;
+    }
+    const rest = words.slice(after);
+    if (rest.some((w) => !isUnitWord(w) && !readNumber([w], 0) && w !== "of")) {
+      return j;
+    }
+  }
+  return -1;
+}
+
 function stripRepeated(text: string, pattern: RegExp): string {
   let current = text;
   for (;;) {
@@ -251,7 +311,39 @@ export interface SpokenItem {
 
 type Clause = SpokenItem;
 
-function readClause(raw: string, afterAnd: boolean): Clause | null {
+/** A clause, split where new items start. */
+function readClauses(raw: string, afterAnd: boolean): Clause[] {
+  const heard = raw.trim();
+  const clause = readClause(heard, afterAnd);
+  if (!clause) return [];
+  if (clause.restStart === -1) return [stripRest(clause)];
+  // The rest of what was heard, from where the next item starts.
+  const at = heard.lastIndexOf(` ${clause.rest} `.trimEnd());
+  const first = at > 0 ? heard.slice(0, at).trim() : heard;
+  const rest = at > 0 ? heard.slice(at).trim() : clause.rest;
+  const head = readClause(first, afterAnd);
+  return [
+    ...(head ? [stripRest(head)] : []),
+    ...readClauses(rest, false).map((next) => ({
+      ...next,
+      explicit: true,
+      // "Used one egg one milk": the verb goes with both.
+      intent: next.intent ?? clause.intent,
+    })),
+  ];
+}
+
+function stripRest({ rest: _rest, restStart: _start, ...clause }: RawClause) {
+  return clause;
+}
+
+type RawClause = Clause & {
+  /** The words from where another item starts, if one does. */
+  rest: string;
+  restStart: number;
+};
+
+function readClause(raw: string, afterAnd: boolean): RawClause | null {
   const heard = raw.trim();
   let text = heard;
   let allHint = false;
@@ -297,7 +389,12 @@ function readClause(raw: string, afterAnd: boolean): Clause | null {
     amount = lead.amount;
     words = words.slice(lead.next);
     explicit = true;
-  } else {
+  }
+  const restStart = nextItemStart(words, lead !== null);
+  const rest = restStart === -1 ? "" : words.slice(restStart).join(" ");
+  if (restStart !== -1) {
+    words = words.slice(0, restStart);
+  } else if (!lead) {
     // "eggs, two" / "milk all"
     const last = words.length > 1 ? words[words.length - 1] : undefined;
     const tail = last !== undefined ? readNumber([last], 0) : null;
@@ -323,6 +420,8 @@ function readClause(raw: string, afterAnd: boolean): Clause | null {
     explicit,
     afterAnd,
     intent,
+    rest,
+    restStart,
   };
 }
 
@@ -333,8 +432,7 @@ export function readSpokenItems(text: string): SpokenItem[] {
   const items: SpokenItem[] = [];
   for (let i = 0; i < parts.length; i += 2) {
     const separator = i > 0 ? parts[i - 1] : undefined;
-    const item = readClause(parts[i] ?? "", separator === "and");
-    if (item) items.push(item);
+    items.push(...readClauses(parts[i] ?? "", separator === "and"));
   }
   return items;
 }

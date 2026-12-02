@@ -41,7 +41,35 @@ export interface MatchRow {
   choice: string;
   /** The text used to search (abbreviations expanded). */
   expanded: string;
+  /**
+   * candidateKey() of a suggestion that's missing some of the words, so it
+   * isn't ticked until the person checks it.
+   */
+  unsure?: string;
 }
+
+/**
+ * Whether a food's name and brand contain every word of `text` (singular
+ * or plural): "chili oil" isn't fully "Corn Oil".
+ */
+export function hasAllWords(text: string, c: MatchCandidate): boolean {
+  const name = `${c.foodName} ${c.brandName ?? ""}`.toLowerCase();
+  const words = text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+  return words
+    .filter((word) => !IGNORED.has(word))
+    .every(
+      (word) =>
+        name.includes(word) ||
+        (word.length > 3 &&
+          word.endsWith("s") &&
+          name.includes(word.slice(0, -1))) ||
+        (word.length > 4 &&
+          word.endsWith("es") &&
+          name.includes(word.slice(0, -2))),
+    );
+}
+
+const IGNORED = new Set(["and", "the", "with", "some", "our", "for"]);
 
 export const candidateKey = (c: MatchCandidate) =>
   c.foodId ? `food:${c.foodId}` : `fdc:${c.fdcId}`;
@@ -166,6 +194,12 @@ export function ReviewRow({
               <Badge title="UPC printed on the receipt">UPC {row.code}</Badge>
             ) : null}
           </div>
+          {row.unsure && row.choice === row.unsure ? (
+            <p className="text-sm text-warning-soft-foreground">
+              The closest match we found. Tick it if it&apos;s right, or search
+              for a different food.
+            </p>
+          ) : null}
 
           <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_6rem] sm:gap-3">
             <NativeSelect
